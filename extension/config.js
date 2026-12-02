@@ -3,6 +3,7 @@
 // 관리자 키(SUPABASE_SECRET_KEY)는 절대 넣지 않습니다.
 export const CONFIG = {
   appUrl: "https://github.com/HongYeseul/coding-test-verification",
+  siteUrl: "https://coding-test-verification.vercel.app",
   supabaseUrl: "https://dzibporiiexvsndungkx.supabase.co",
   supabasePublishableKey:
     "sb_publishable_GlBqtYCxJtaeJ7MSL4_Okg_6V2Yff1b",

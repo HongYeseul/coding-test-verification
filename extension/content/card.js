@@ -3,7 +3,7 @@ window.dojangWorld = window.dojangWorld ?? crypto.randomUUID();
 window.dojangUploads = window.dojangUploads ?? new Map();
 
 window.dojangCard = function dojangCard({
-  title, code, problemUrl, language, level, grading, catalog, statement, mount, onStamped,
+  title, code, problemUrl, language, level, grading, catalog, statement, mount, onStamped, recordKey,
 }) {
   const key = JSON.stringify([problemUrl, language, code]);
   const previous = ownCard();
@@ -22,7 +22,7 @@ window.dojangCard = function dojangCard({
   async function upload() {
     const state = await sendToBackground({ type: "github-state" });
     if (state.error) return state;
-    const uploadKey = JSON.stringify([key, state.repo]);
+    const uploadKey = JSON.stringify([key, state.repo, state.proofGroupId]);
     let pending = window.dojangUploads.get(uploadKey);
     if (!pending) {
       pending = sendToBackground({
@@ -36,6 +36,9 @@ window.dojangCard = function dojangCard({
         grading,
         catalog,
         statement,
+      }).then((result) => {
+        if (result.error || !state.proofGroupId) return result;
+        return { ...result, groupId: state.proofGroupId, recordKey: recordKey ?? crypto.randomUUID() };
       });
       window.dojangUploads.set(uploadKey, pending);
     }
@@ -46,7 +49,11 @@ window.dojangCard = function dojangCard({
     return result;
   }
 
-  const repo = pickAndPush(card, note, upload);
+  const stamp = ({ groupId, recordKey }) => sendToBackground(
+    { type: "submit-proof", groupId, recordKey, title, problemUrl, code },
+    "도장을 찍지 못했습니다. 다시 시도해주세요.",
+  );
+  const repo = pickAndPush(card, note, upload, stamp);
   body.append(titleRow(title), row("코드", `${code.split("\n").length}줄 · ${code.length}자`), repo, note);
   card.append(head, body);
   (mount ?? document.body).append(card);
@@ -316,7 +323,7 @@ function repoRow({ tell, onChosen, onReady }) {
 }
 
 /** 저장소가 이미 정해져 있거나 이 카드에서 고르면 바로 올립니다. */
-function pickAndPush(card, note, upload) {
+function pickAndPush(card, note, upload, stamp) {
   let started = false;
   function start(state) {
     if (!state.repo || started) return;
@@ -326,7 +333,7 @@ function pickAndPush(card, note, upload) {
     if (card.parentElement) document.body.append(card);
     const status = row("저장소", "올리는 중…");
     line.replaceWith(status);
-    void pushToRepo(card, status, upload);
+    void pushToRepo(card, status, upload, stamp);
   }
   const line = repoRow({
     tell: teller(note),
@@ -341,7 +348,7 @@ function pickAndPush(card, note, upload) {
  * 둡니다 — 줄 사이에 끼우면 찍기 전과 줄 순서가 달라집니다. 연결이 풀려 못 올렸으면
  * ‘다시 올리기’ 대신 ‘GitHub 다시 연결’을 두고, 연결되면 바로 이어 올립니다.
  */
-async function pushToRepo(card, line, upload) {
+async function pushToRepo(card, line, upload, stamp) {
   const value = line.lastChild;
   value.classList.remove("dojang-bad");
   value.textContent = "올리는 중…";
@@ -376,13 +383,13 @@ async function pushToRepo(card, line, upload) {
         if (!connected.repo) {
           action.remove();
           tell("");
-          line.replaceWith(pickAndPush(card, note, upload));
+          line.replaceWith(pickAndPush(card, note, upload, stamp));
           return;
         }
       }
       note.remove();
       action.remove();
-      void pushToRepo(card, line, upload);
+      void pushToRepo(card, line, upload, stamp);
     });
     line.parentElement.append(note, action);
     return;
@@ -397,7 +404,51 @@ async function pushToRepo(card, line, upload) {
   link.rel = "noopener";
   value.replaceChildren(link);
   card.querySelector(".dojang-heading").textContent = "저장소에 올렸습니다";
+  if (result.groupId) {
+    const proof = row("도장", "찍는 중…");
+    line.parentElement.append(proof);
+    await stampProof(card, proof, () => stamp(result));
+    return;
+  }
   countDown(card);
+}
+
+async function stampProof(card, line, stamp) {
+  const value = line.lastChild;
+  value.classList.remove("dojang-bad");
+  value.textContent = "찍는 중…";
+  const result = await stamp();
+  if (!result.error) {
+    const link = el("a", null, result.autoApproved ? "자동 인정" : "검수 대기");
+    link.href = result.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    value.replaceChildren(link);
+    card.querySelector(".dojang-heading").textContent = "저장소에 올리고 도장을 찍었습니다";
+    countDown(card);
+    return;
+  }
+
+  value.textContent = "도장을 찍지 못했습니다";
+  value.classList.add("dojang-bad");
+  const note = el("p", "dojang-note dojang-bad", result.error);
+  const action = el("button", "dojang-secondary", result.reconnect ? "GitHub 다시 연결" : "도장 다시 찍기");
+  action.type = "button";
+  action.addEventListener("click", async () => {
+    action.disabled = true;
+    if (result.reconnect) {
+      const connected = await sendToBackground({ type: "connect-github" });
+      if (connected.error) {
+        note.textContent = connected.error;
+        action.disabled = false;
+        return;
+      }
+    }
+    note.remove();
+    action.remove();
+    void stampProof(card, line, stamp);
+  });
+  line.parentElement.append(note, action);
 }
 
 /** 5초 뒤에 사라집니다. 그 사이 닫고 새 카드가 떴으면 새 카드는 건드리지 않습니다. */

@@ -80,6 +80,7 @@ test("설치하거나 바꾸면 열려 있던 문제 탭에 manifest의 스크�
           "content/overlay.css",
           "content/neetcode.js@ISOLATED",
         ],
+        3: ["content/overlay.css", "content/baekjoon.js@ISOLATED"],
         // LeetCode도 같습니다.
         4: [
           "content/leetcode-intercept.js@MAIN",

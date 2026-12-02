@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <link rel="stylesheet" href="popup.css" />
-    <title>도장 · GitHub 자동 올리기</title>
+    <title>도장 · 풀이 자동 올리기</title>
   </head>
   <body>
     <header>
       <span id="seal" class="seal" aria-hidden="true"></span>
       <strong>도장</strong>
     </header>
-    <p class="hint">정답을 맞히면 선택한 GitHub 저장소에 풀이와 문제 설명을 자동으로 올립니다. NeetCode는 풀이만 올립니다.</p>
+    <p class="hint">정답을 맞히면 선택한 GitHub 저장소에 풀이를 자동으로 올립니다.</p>
     <button id="connect" class="primary" hidden>GitHub로 로그인</button>
     <section id="settings" hidden>
       <label for="repo">공개 저장소</label>
@@ -20,6 +20,17 @@
         <label for="repo-name">새 저장소 이름</label>
         <input id="repo-name" maxlength="100" placeholder="예: algorithms" />
         <button id="create-button" type="button">공개 저장소로 만들기</button>
+      </div>
+      <label for="destination">정답 제출 시</label>
+      <select id="destination">
+        <option value="github">GitHub 커밋만</option>
+        <option value="both">GitHub 커밋 + 도장 찍기</option>
+      </select>
+      <div id="proof-settings" hidden>
+        <label for="proof-group">도장을 찍을 스터디</label>
+        <select id="proof-group" disabled></select>
+        <p class="hint">풀이 코드와 문제 정보를 선택한 스터디에 보냅니다.</p>
+        <p id="proof-status" class="hint" role="status" hidden></p>
       </div>
     </section>
     <button id="signout" class="ghost" hidden>로그아웃</button>

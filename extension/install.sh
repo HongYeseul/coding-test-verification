@@ -84,6 +84,7 @@ cat > "$TARGET_DIR/config.js" <<CONFIG
 // install.sh가 만든 파일입니다. 주소를 바꾸려면 스크립트를 다시 실행하세요.
 export const CONFIG = {
   appUrl: "https://github.com/HongYeseul/coding-test-verification",
+  siteUrl: "https://coding-test-verification.vercel.app",
   supabaseUrl: "$SUPABASE_URL",
   supabasePublishableKey:
     "$SUPABASE_KEY",
@@ -95,14 +96,10 @@ import json, os
 path = os.path.join(os.environ["TARGET_DIR"], "manifest.json")
 with open(path, encoding="utf-8") as f:
     manifest = json.load(f)
-# 콘텐츠 스크립트가 붙는 곳은 그대로 두고 서비스 주소만 갈아끼웁니다.
-# '로컬이 아닌 것'으로 거르면 다시 실행할 때마다 옛 주소가 쌓입니다.
-platforms = sorted({
-    match for script in manifest.get("content_scripts", []) for match in script["matches"]
-})
+# 플랫폼과 도장 주소는 유지하고 Supabase 주소만 바꿉니다.
 manifest["host_permissions"] = [
-    f"{os.environ['SUPABASE_URL']}/*",
-    *platforms,
+    f"{os.environ['SUPABASE_URL']}/*" if host == "https://dzibporiiexvsndungkx.supabase.co/*" else host
+    for host in manifest["host_permissions"]
 ]
 with open(path, "w", encoding="utf-8") as f:
     json.dump(manifest, f, ensure_ascii=False, indent=2)

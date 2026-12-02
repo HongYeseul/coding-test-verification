@@ -45,14 +45,13 @@
 
 ## 크롬 확장 프로그램
 
-`extension/`은 GitHub 자동 업로드 전용입니다. 팝업에서 GitHub로 로그인하고 공개 저장소를 선택하면,
-프로그래머스·LeetCode·NeetCode에서 정답을 맞힐 때 풀이 코드와 README를 자동으로 올립니다.
-스터디 가입은 필요하지 않으며 Vercel 기록 API나 Supabase DB·Storage에 풀이를 저장하지 않습니다.
-Supabase는 GitHub 로그인에만 사용합니다.
+팝업에서 GitHub로 로그인하고 공개 저장소를 선택하면 백준·프로그래머스·LeetCode·NeetCode에서
+정답을 맞힐 때 풀이 코드와 README를 자동으로 올립니다. 기본값은 **GitHub 커밋만**입니다.
+**GitHub 커밋 + 도장 찍기**를 선택하고 코딩 테스트 스터디를 고르면 같은 풀이를 스터디에도 기록합니다.
 
-프로그래머스 연습 문제와 LeetCode는 사용자가 연 문제의 본문을 출처와 함께 README에 싣습니다.
-NeetCode 본문, 힌트·에디토리얼·다른 사람의 풀이·채점용 테스트케이스는 읽지 않습니다.
-LeetCode 본문 재게시의 공식 허용은 확인되지 않았습니다.
+백준·프로그래머스 연습 문제·LeetCode는 사용자가 연 문제의 본문을 출처와 함께 GitHub README에 싣습니다.
+도장 기록에는 문제 제목·링크와 풀이 코드를 보냅니다. 백준·LeetCode 문제 본문을 공개 저장소에 게시할 때는
+각 플랫폼과 권리자의 이용 조건을 따릅니다.
 
 설치·사용·권한·본문 게시 조건은 [확장 안내](extension/README.md)를 확인합니다.
 [릴리스 페이지](https://github.com/HongYeseul/coding-test-verification/releases/latest)에서 배포용 ZIP을 받습니다.

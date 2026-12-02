@@ -295,7 +295,7 @@ test("제목이 없으면 번호만으로 폴더를 짓는다", () => {
 test("지원하지 않는 주소나 빈 코드는 올릴 자리를 정하지 않는다", () => {
   const base = { title: "t", language: "python3", code: "x", tags: "" };
   for (const problemUrl of [
-    "https://www.acmicpc.net/problem/1000",
+    "https://www.acmicpc.net/contest/problem/1000",
     "https://leetcode.com/problems/two-sum/submissions/2156492751",
     "https://leetcode.com/problems/..%2F..%2Fetc",
     "https://school.programmers.co.kr/learn/courses/30/lessons/../../etc",
@@ -307,6 +307,18 @@ test("지원하지 않는 주소나 빈 코드는 올릴 자리를 정하지 않
     assert.equal(solutionFiles({ ...base, problemUrl }), null, problemUrl);
   }
   assert.equal(solutionFiles({ ...base, problemUrl: PROGRAMMERS, code: " \n" }), null);
+});
+
+test("백준 풀이와 원문을 같은 커밋에 올리고 채점 결과를 남긴다", () => {
+  const problemUrl = "https://www.acmicpc.net/problem/1000";
+  const solution = solutionFiles({
+    problemUrl, title: "예제", language: "Java 11", code: "class Main {}", level: "1",
+    grading: { accepted: true, time: "0 ms", memory: "1116 KB" },
+    statement: { tag: "div", kids: [{ tag: "p", kids: ["문제 원문"] }] },
+  });
+  assert.deepEqual(solution.files.map(({ path }) => path), ["백준/1000/Main.java", "백준/1000/README.md"]);
+  assert.match(solution.message, /^\[백준 Bronze V\] 1000\. 예제 · 0ms · 1116KB\n/);
+  assert.ok(solution.files[1].content.includes(`문제 원문\n\n출처: 백준 온라인 저지, ${problemUrl}`));
 });
 
 test("설명을 넘기지 않으면 README에는 제목·플랫폼·난이도·링크·태그 말고는 아무것도 적지 않는다", () => {

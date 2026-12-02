@@ -10,6 +10,7 @@ import {
 } from "./github.js";
 import { injectIntoOpenTabs } from "./inject.js";
 import { readable } from "./errors.js";
+import { chooseProofGroup, clearProofGroup, proofGroup, proofGroups, submitProof } from "./proofs.js";
 
 chrome.runtime.onInstalled.addListener((details) => {
   void injectIntoOpenTabs(details);
@@ -34,6 +35,7 @@ const TASKS = new Map([
       run: async () => {
         await signOut();
         await disconnectGithub();
+        await clearProofGroup();
         return githubState();
       },
       fallback: "로그아웃하지 못했습니다.",
@@ -45,7 +47,25 @@ const TASKS = new Map([
   ],
   [
     "github-state",
-    { run: githubState, fallback: "GitHub 연결 상태를 읽지 못했습니다." },
+    {
+      run: async () => {
+        const [github, proofGroupId] = await Promise.all([githubState(), proofGroup()]);
+        return { ...github, proofGroupId };
+      },
+      fallback: "GitHub 연결 상태를 읽지 못했습니다.",
+    },
+  ],
+  [
+    "list-proof-groups",
+    { run: proofGroups, fallback: "스터디 목록을 불러오지 못했습니다." },
+  ],
+  [
+    "choose-proof-group",
+    { run: chooseProofGroup, fallback: "도장 찍기 설정을 저장하지 못했습니다." },
+  ],
+  [
+    "submit-proof",
+    { run: submitProof, fallback: "도장을 찍지 못했습니다." },
   ],
   [
     "list-repos",

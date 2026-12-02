@@ -2,7 +2,7 @@
  * 저장소에 올릴 파일과 커밋 메시지를 짓습니다. 크롬 API도 네트워크도 쓰지 않아 node 테스트가
  * 그대로 부릅니다.
  *
- * 프로그래머스 연습 문제와 LeetCode는 열린 문제의 설명을 출처와 함께 README에 싣습니다.
+ * 백준·프로그래머스 연습 문제·LeetCode는 열린 문제의 설명을 출처와 함께 README에 싣습니다.
  * 프로그래머스는 '코딩테스트 연습' 분류이고 별도 저작권 표시가 없는 문제만 싣습니다.
  * LeetCode는 재게시를 허용하는 공식 안내를 확인하지 못했으므로 허용된 콘텐츠로 안내하지 않습니다.
  * NeetCode 설명과 다른 사람의 풀이·채점용 테스트케이스는 싣지 않습니다.
@@ -54,6 +54,20 @@ const PLATFORMS = [
     rank: (level) => (["Easy", "Medium", "Hard"].includes(level) ? level : ""),
     statement: { credit: "출처: LeetCode" },
   },
+  {
+    host: "acmicpc.net",
+    alias: "www.acmicpc.net",
+    name: "백준",
+    id: /^\/problem\/(\d+)$/,
+    folder: (id) => id,
+    rank: (level) => {
+      const tier = Number(level);
+      if (!Number.isInteger(tier) || tier < 1 || tier > 30) return "";
+      const name = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Ruby"][Math.floor((tier - 1) / 5)];
+      return `${name} ${["V", "IV", "III", "II", "I"][(tier - 1) % 5]}`;
+    },
+    statement: { credit: "출처: 백준 온라인 저지" },
+  },
 ];
 
 /**
@@ -90,6 +104,17 @@ const LANGUAGES = {
   swift: ["Swift", "swift"],
   typescript: ["TypeScript", "ts"],
 };
+
+const BAEKJOON_LANGUAGE_KEYS = [
+  [/^c\+\+/, "cpp"],
+  [/^c\d/, "c"],
+  [/^(python|pypy)/, "python"],
+  [/^java\b/, "java"],
+  [/^node\.js/, "javascript"],
+  [/^kotlin\b/, "kotlin"],
+  [/^rust\b/, "rust"],
+  [/^c#/, "csharp"],
+];
 
 /** 경로에 쓸 수 없는 글자를 걷어 냅니다. 프로그래머스 제목에는 '/'가 흔히 들어갑니다. */
 function folderTitle(title) {
@@ -143,6 +168,8 @@ export function gradingSummary(grading) {
       time: measured(grading.time, "ms"),
       memory: measured(grading.memory, "MB"),
     };
+  if (grading?.accepted === true)
+    return { passed: null, total: null, time: measured(grading.time, "ms"), memory: measured(grading.memory, "KB") };
   return null;
 }
 
@@ -192,7 +219,7 @@ export function solutionFiles({
   let platform;
   try {
     const url = new URL(problemUrl);
-    platform = PLATFORMS.find((item) => item.host === url.hostname);
+    platform = PLATFORMS.find((item) => item.host === url.hostname || item.alias === url.hostname);
     pathname = decodeURIComponent(url.pathname);
   } catch {
     return null;
@@ -200,22 +227,25 @@ export function solutionFiles({
   const id = platform ? pathname.match(platform.id)?.[1] : null;
   if (!id || !code?.trim()) return null;
 
-  const name = (title ?? "").replace(/\s+/g, " ").trim();
+  const baekjoon = platform.host === "acmicpc.net";
+  const problemTitle = (title ?? "").replace(/\s+/g, " ").trim();
+  const name = baekjoon && problemTitle ? `${id}. ${problemTitle}` : problemTitle;
   const folder = `${platform.name}/${platform.folder(id, folderTitle(name))}`;
   const languageKey = String(language ?? "").trim().toLowerCase();
-  const [languageName, extension] = LANGUAGES[languageKey] ?? [
-    languageKey,
-    "txt",
-  ];
-  // 자바는 관례대로 클래스 이름을 따릅니다. 세 플랫폼 모두 Solution 클래스를 씁니다.
-  const file = extension === "java" ? "Solution.java" : `solution.${extension}`;
+  const mappedLanguage = baekjoon ? BAEKJOON_LANGUAGE_KEYS.find(([pattern]) => pattern.test(languageKey))?.[1] : null;
+  const [label, extension] = LANGUAGES[mappedLanguage ?? languageKey] ?? [languageKey, "txt"];
+  const languageName = baekjoon ? String(language ?? "").trim() : label;
+  const file = extension === "java" ? (baekjoon ? "Main.java" : "Solution.java") : `solution.${extension}`;
   const topics = (tags ?? "")
     .split(",")
     .map((tag) => tag.trim())
     .filter(Boolean);
   const rank = platform.rank(String(level ?? ""));
   const summary = gradingSummary(grading);
-  const description = statementFor(platform, { statement, catalog, title: name });
+  const description = statementFor(platform, { statement, catalog, title: problemTitle });
+  const gradingDetail = summary?.passed ? `테스트 ${summary.passed}개 통과` : baekjoon && summary ? "맞았습니다!!" : "";
+  const credit = platform.statement?.credit;
+  const statementCredit = platform.statement?.catalog ? credit : `${credit}, ${problemUrl}`;
 
   const readme = [
     `# ${name || id}`,
@@ -223,17 +253,19 @@ export function solutionFiles({
     `- 플랫폼: ${platform.name}`,
     ...(rank ? [`- 난이도: ${rank}`] : []),
     `- 문제: ${problemUrl}`,
+    ...(baekjoon && languageName ? [`- 언어: ${languageName}`] : []),
+    ...(baekjoon && gradingDetail ? [`- 채점: ${[gradingDetail, summary.time, summary.memory].filter(Boolean).join(" · ")}`] : []),
     ...(topics.length ? [`- 태그: ${topics.join(", ")}`] : []),
     "",
     ...(description
-      ? ["## 문제 설명", "", description, "", `${platform.statement.credit}${platform.host === "leetcode.com" ? `, ${problemUrl}` : ""}`, ""]
+      ? ["## 문제 설명", "", description, "", statementCredit, ""]
       : []),
   ].join("\n");
   const subject = `[${[platform.name, rank].filter(Boolean).join(" ")}] ${name || id}${gradingSuffix(summary)}`;
   const details = [
     `- 문제: ${problemUrl}`,
     ...(languageName ? [`- 언어: ${languageName}`] : []),
-    ...(summary ? [`- 채점: 테스트 ${summary.passed}개 통과`] : []),
+    ...(gradingDetail ? [`- 채점: ${gradingDetail}`] : []),
     ...(topics.length ? [`- 태그: ${topics.join(", ")}`] : []),
   ];
 

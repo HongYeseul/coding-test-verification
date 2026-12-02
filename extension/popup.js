@@ -1,9 +1,12 @@
 const view = Object.fromEntries(
-  ["connect", "settings", "repo", "repo-link", "create", "repo-name", "create-button", "signout", "status"]
+  ["connect", "settings", "repo", "repo-link", "create", "repo-name", "create-button", "signout", "status",
+    "destination", "proof-settings", "proof-group", "proof-status"]
     .map((id) => [id, document.getElementById(id)]),
 );
 const NEW_REPO = "new";
 let revision = 0;
+let proofRevision = 0;
+let proofGroupId = null;
 
 document.getElementById("seal").append(window.dojangSeal({ size: 26 }));
 
@@ -20,6 +23,35 @@ async function request(message) {
   }
 }
 
+function proofStatus(message) {
+  view["proof-status"].textContent = message;
+  view["proof-status"].hidden = !message;
+}
+
+async function showProofGroups() {
+  const current = ++proofRevision;
+  const select = view["proof-group"];
+  view["proof-settings"].hidden = false;
+  select.disabled = true;
+  select.replaceChildren(new Option("불러오는 중…", ""));
+  proofStatus("");
+  const result = await request({ type: "list-proof-groups" });
+  if (current !== proofRevision) return;
+  select.replaceChildren(new Option("스터디 고르기", ""));
+  if (result.error) {
+    if (result.reconnect) {
+      view.connect.hidden = false;
+      view.connect.textContent = "GitHub 다시 연결";
+    }
+    return proofStatus(result.error);
+  }
+  select.append(...result.groups.map(({ name, id }) => new Option(name, id)));
+  select.value = result.groups.some(({ id }) => id === proofGroupId) ? proofGroupId : "";
+  select.disabled = result.groups.length === 0;
+  if (select.disabled) proofStatus("참여 중인 코딩 테스트 스터디가 없습니다.");
+  else if (proofGroupId && !select.value) proofStatus("도장을 찍을 스터디를 다시 골라주세요.");
+}
+
 async function render() {
   const current = ++revision;
   const state = await request({ type: "github-state" });
@@ -30,10 +62,15 @@ async function render() {
   view.settings.hidden = !state.connected;
   view.signout.hidden = !state.connected && !state.repo;
   view.create.hidden = true;
+  proofGroupId = state.proofGroupId ?? null;
+  view.destination.value = proofGroupId ? "both" : "github";
+  view["proof-settings"].hidden = true;
+  ++proofRevision;
   if (!state.connected) {
     say(state.repo ? "연결이 풀렸습니다. 다시 로그인하면 선택한 저장소를 이어서 사용합니다." : "GitHub로 로그인하고 저장소를 선택해주세요.");
     return;
   }
+  if (proofGroupId) void showProofGroups();
   view["repo-link"].hidden = !state.repo;
   if (state.repo) {
     view["repo-link"].href = state.url;
@@ -85,6 +122,39 @@ view["create-button"].addEventListener("click", async () => {
   view["create-button"].disabled = false;
   if (state.error) return say(state.error, true);
   await render();
+});
+
+view.destination.addEventListener("change", async () => {
+  if (view.destination.value === "both") return showProofGroups();
+  ++proofRevision;
+  view["proof-settings"].hidden = true;
+  if (!proofGroupId) return;
+  view.destination.disabled = true;
+  const result = await request({ type: "choose-proof-group", groupId: "" });
+  view.destination.disabled = false;
+  if (result.error) {
+    view.destination.value = "both";
+    await showProofGroups();
+    return say(result.error, true);
+  }
+  proofGroupId = null;
+});
+
+view["proof-group"].addEventListener("change", async () => {
+  const select = view["proof-group"];
+  if (!select.value) {
+    select.value = proofGroupId ?? "";
+    return;
+  }
+  select.disabled = view.destination.disabled = true;
+  const result = await request({ type: "choose-proof-group", groupId: select.value });
+  select.disabled = view.destination.disabled = false;
+  if (result.error) {
+    select.value = proofGroupId ?? "";
+    return proofStatus(result.error);
+  }
+  proofGroupId = result.proofGroupId;
+  proofStatus("");
 });
 
 view.signout.addEventListener("click", async () => {

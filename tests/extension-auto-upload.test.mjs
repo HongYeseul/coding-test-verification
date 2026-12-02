@@ -114,3 +114,26 @@ test("서로 다른 정답이 연달아 오면 두 풀이 모두 올린다", asy
   for (const finish of finishes) finish({ repo: "user/algo", url: "https://github.com/user/algo" });
   await flush();
 });
+
+test("도장도 선택하면 커밋 뒤에 풀이만 보내고 도장 재시도에는 같은 기록 키를 쓴다", async () => {
+  let stampCount = 0;
+  const tab = page((message) => {
+    if (message.type === "push-code") return { repo: "user/algo", url: "https://github.com/user/algo" };
+    if (++stampCount === 1) return { error: "응답 유실" };
+    return { autoApproved: true, url: "https://coding-test-verification.vercel.app" };
+  }, { connected: true, repo: "user/algo", proofGroupId: "group" });
+  tab.card({ ...solution, recordKey: "record" });
+  await flush();
+  const retry = tab.body.walk().find((node) => node.textContent === "도장 다시 찍기");
+  assert.ok(retry);
+  await retry.listeners.click();
+  await flush();
+  const writes = tab.calls.filter(({ type }) => ["push-code", "submit-proof"].includes(type));
+  assert.deepEqual(writes.map(({ type }) => type), ["push-code", "submit-proof", "submit-proof"]);
+  assert.equal(writes[1].groupId, "group");
+  assert.equal(writes[1].recordKey, "record");
+  assert.equal(writes[1].code, solution.code);
+  assert.equal(writes[1].statement, undefined);
+  assert.deepEqual(writes[1], writes[2]);
+  assert.equal(tab.body.querySelector(".dojang-heading").textContent, "저장소에 올리고 도장을 찍었습니다");
+});

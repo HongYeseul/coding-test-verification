@@ -28,6 +28,11 @@ function worker() {
     createAndChooseRepo: async () => {},
     githubState: async () => ({}),
     repoNames: async () => ({}),
+    proofGroup: async () => "selected-group",
+    proofGroups: async () => ({ groups: [] }),
+    chooseProofGroup: async () => ({}),
+    submitProof: async ({ groupId }) => ({ groupId }),
+    clearProofGroup: async () => {},
     readable: (error) => error.message,
   });
   runInContext(source, context);
@@ -50,8 +55,12 @@ test("동시에 받은 풀이를 순서대로 올리고 한 건이 실패해도 
   assert.equal(replies[1].repo, "user/algo");
 });
 
-test("옛 도장 기록 메시지는 더 이상 처리하지 않는다", () => {
+test("저장된 스터디는 상태에 포함하고 도장 기록은 새 메시지로만 처리한다", async () => {
   const background = worker();
   assert.equal(background.send({ type: "submit-code", solutionCode: "x" }), false);
+  const state = await new Promise((resolve) => background.send({ type: "github-state" }, resolve));
+  assert.equal(state.proofGroupId, "selected-group");
+  const proof = await new Promise((resolve) => background.send({ type: "submit-proof", groupId: "selected-group" }, resolve));
+  assert.equal(proof.groupId, "selected-group");
   assert.deepEqual(background.started, []);
 });

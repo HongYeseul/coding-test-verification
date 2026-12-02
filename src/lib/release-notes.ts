@@ -39,6 +39,17 @@ export type Release = {
 export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
+    date: "2026-12-03",
+    summary: "백준 정답 풀이도 자동으로 올리고, 스터디에 도장을 찍을지 고를 수 있습니다.",
+    highlights: [
+      "백준에서 같은 탭으로 문제를 열고 제출하면 풀이 코드와 문제 설명을 함께 올립니다",
+      "팝업에서 ‘GitHub 커밋만’ 또는 ‘GitHub 커밋 + 도장 찍기’를 고릅니다",
+      "도장 찍기만 실패하면 결과 카드에서 다시 찍을 수 있습니다",
+    ],
+  },
+  {
+    surface: "EXTENSION",
+    version: "0.3.0",
     date: "2026-11-02",
     summary: "정답 풀이를 스터디 기록 없이 GitHub 저장소에 자동으로 올립니다.",
     highlights: [
