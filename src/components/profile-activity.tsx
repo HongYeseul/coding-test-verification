@@ -110,9 +110,9 @@ export async function ProfileActivity({
           <p className="mt-1 text-sm text-sub">인증 {total.toLocaleString("ko-KR")}건 · 활동 {counts.size}일</p>
         </div>
         <nav aria-label="활동 연도" className="flex items-center gap-2 text-sm">
-          {year > firstYear && <Link href={activityUrl(year - 1)} prefetch={false} aria-label="이전 해" className="btn">‹</Link>}
+          {year > firstYear && <Link href={activityUrl(year - 1)} prefetch={false} aria-label="이전 해" className="btn btn-ghost btn-icon">‹</Link>}
           <span className="font-semibold">{year}년</span>
-          {year < currentYear && <Link href={activityUrl(year + 1)} prefetch={false} aria-label="다음 해" className="btn">›</Link>}
+          {year < currentYear && <Link href={activityUrl(year + 1)} prefetch={false} aria-label="다음 해" className="btn btn-ghost btn-icon">›</Link>}
         </nav>
       </div>
 

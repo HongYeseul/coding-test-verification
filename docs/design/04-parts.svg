@@ -53,21 +53,20 @@
 <text x="448.0" y="259" font-size="14" fill="#1a1d22" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-weight="550" text-anchor="middle">취소</text>
 <text x="596.0" y="259" font-size="14" fill="#6d6a63" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-weight="550" text-anchor="middle">닫기</text>
 <text x="236" y="302" font-size="11.5" fill="#aaa79f" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace">btn-primary · btn · btn-ghost</text>
-<rect x="236" y="318" width="168" height="48" rx="10" fill="#1a4784"/>
-<g transform="rotate(-6 270.0 342.0)" color="#ffffff"><use href="#seal-sm" x="258" y="330" width="24" height="24"/></g>
-<text x="296" y="348" font-size="16" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-weight="550">도장 찍기</text>
-<text x="428" y="342" font-size="12" fill="#6d6a63" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">이 서비스에서 가장 큰 버튼입니다. 도장 찍기 창의 제출 버튼으로,</text>
-<text x="428" y="362" font-size="12" fill="#6d6a63" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">높이 48px · 모서리 10px이고 채운 면 위라 도장이 흰색입니다.</text>
+<rect x="236" y="318" width="128" height="40" rx="8" fill="#1a4784"/>
+<g transform="rotate(-6 261.0 338.0)" color="#ffffff"><use href="#seal-sm" x="253" y="330" width="16" height="16"/></g>
+<text x="277" y="343" font-size="14" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-weight="550">도장 찍기</text>
+<text x="388" y="343" font-size="12" fill="#6d6a63" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">도장 찍기 창에서도 같은 버튼을 씁니다.</text>
 <line x1="64" y1="410" x2="1016" y2="410" stroke="#e3dfd5" stroke-width="1"/>
 <text x="64" y="452" font-size="12" fill="#1a1d22" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace" font-weight="600" letter-spacing="0.08em">입력</text>
 <text x="64" y="474" font-size="11.5" fill="#aaa79f" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">포커스 링은</text>
 <text x="64" y="491" font-size="11.5" fill="#aaa79f" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">브랜드 파랑입니다.</text>
 <text x="64" y="508" font-size="11.5" fill="#aaa79f" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">중성 배경 어디서든</text>
 <text x="64" y="525" font-size="11.5" fill="#aaa79f" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">또렷합니다.</text>
-<rect x="236" y="436" width="300" height="42" rx="8" fill="#fdfcfa" stroke="#e3dfd5"/>
+<rect x="236" y="436" width="300" height="40" rx="8" fill="#fdfcfa" stroke="#e3dfd5"/>
 <text x="250" y="463" font-size="15" fill="#1a1d22" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">양궁대회</text>
-<rect x="573" y="433" width="306" height="48" rx="10" fill="none" stroke="#1d5091" stroke-width="2"/>
-<rect x="576" y="436" width="300" height="42" rx="8" fill="#fdfcfa" stroke="#e3dfd5"/>
+<rect x="573" y="433" width="306" height="46" rx="10" fill="none" stroke="#1d5091" stroke-width="2"/>
+<rect x="576" y="436" width="300" height="40" rx="8" fill="#fdfcfa" stroke="#e3dfd5"/>
 <text x="590" y="463" font-size="15" fill="#1a1d22" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">완전탐색, 재귀</text>
 <text x="236" y="510" font-size="11.5" fill="#aaa79f" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace">기본</text>
 <text x="576" y="510" font-size="11.5" fill="#aaa79f" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace">포커스</text>

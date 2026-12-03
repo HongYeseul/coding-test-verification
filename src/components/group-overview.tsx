@@ -105,7 +105,8 @@ function MemberCell({
       <span className="group/member flex items-center gap-1 font-medium sm:gap-2">
         <MemberAvatar
           name={member.displayName}
-          className="hidden size-8 bg-soft text-[12px] text-sub sm:grid"
+          avatarUrl={member.avatarUrl}
+          className="grid size-5 bg-soft text-[10px] text-sub sm:size-8 sm:text-[12px]"
         />
         <span className="min-w-0">
           <span className="block truncate text-[12px] sm:text-[15px]">
@@ -228,34 +229,36 @@ export function GroupOverview({
               {groupPending}
             </Stat>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2">
             <span className="text-[15px] font-[650]">{weekLabel}</span>
             <span className="text-[13px] text-sub tabular-nums">
               {shortDate(data.weekStart)} — {shortDate(data.weekEnd)}
             </span>
-            <WeekArrow
-              href={
-                data.weekStart > data.firstWeekStart
-                  ? weekHref(shiftWeek(data.weekStart, -1))
-                  : null
-              }
-              label="이전 주 보기"
-              symbol="‹"
-            />
-            <WeekArrow
-              href={isCurrentWeek ? null : weekHref(shiftWeek(data.weekStart, 1))}
-              label="다음 주 보기"
-              symbol="›"
-            />
             {!isCurrentWeek && (
               <Link
                 href={weekHref(data.currentWeekStart)}
-                className="text-[13px] text-sub underline"
+                className="btn btn-ghost"
               >
                 이번 주로
               </Link>
             )}
-            <RefreshOverviewButton />
+            <div className="flex items-center">
+              <WeekArrow
+                href={
+                  data.weekStart > data.firstWeekStart
+                    ? weekHref(shiftWeek(data.weekStart, -1))
+                    : null
+                }
+                label="이전 주 보기"
+                symbol="‹"
+              />
+              <WeekArrow
+                href={isCurrentWeek ? null : weekHref(shiftWeek(data.weekStart, 1))}
+                label="다음 주 보기"
+                symbol="›"
+              />
+              <RefreshOverviewButton />
+            </div>
           </div>
         </div>
 
@@ -496,7 +499,7 @@ function WeekArrow({
       <span
         aria-disabled="true"
         aria-label={`${label} (이동할 주 없음)`}
-        className="p-1.5 text-sub opacity-45"
+        className="btn btn-ghost btn-icon text-[17px] opacity-45"
       >
         {symbol}
       </span>
@@ -507,7 +510,7 @@ function WeekArrow({
     <Link
       href={href}
       aria-label={label}
-      className="relative p-1.5 text-sub"
+      className="btn btn-ghost btn-icon relative text-[17px]"
     >
       {symbol}
       <LinkPendingDot />

@@ -33,11 +33,7 @@ export function CheerButton({ cheered }: { cheered: boolean }) {
       type="submit"
       disabled={pending}
       aria-pressed={cheered}
-      className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium ${
-        cheered
-          ? "border-danger/40 bg-danger/10 text-danger"
-          : "border-line bg-surface text-ink hover:bg-soft"
-      }`}
+      className={`btn${cheered ? " border-danger/40 bg-danger/10 text-danger hover:bg-danger/15" : ""}`}
     >
       <HeartIcon filled={cheered} />
       {cheered ? "응원함" : "응원"}

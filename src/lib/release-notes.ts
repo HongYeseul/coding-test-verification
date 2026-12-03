@@ -40,6 +40,16 @@ export const RELEASES: Release[] = [
   {
     surface: "WEB",
     date: "2026-12-03",
+    summary: "웹 버튼과 입력창을 보기 편하게 맞췄습니다.",
+    highlights: [
+      "버튼과 기록 필터의 높이와 모서리 통일",
+      "도장판과 기록에 GitHub 프로필 사진 표시",
+      "도장판 새로고침을 아이콘 버튼으로 변경",
+    ],
+  },
+  {
+    surface: "WEB",
+    date: "2026-12-03",
     summary: "웹 화면을 정리하고 오른쪽 프로필 메뉴를 추가했습니다.",
     highlights: [
       "프로필 메뉴에서 내 프로필, 내 그룹, 로그아웃 이용",

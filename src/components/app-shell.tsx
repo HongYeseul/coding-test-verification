@@ -11,24 +11,24 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function AppShell({
   user,
-  profileName,
+  profile,
   nextPath,
   children,
 }: {
   user: SessionUser | null;
-  profileName?: string | null;
+  profile?: { display_name: string; avatar_url: string | null } | null;
   nextPath?: string;
   children: ReactNode;
 }) {
-  let name = profileName;
-  if (user && name === undefined) {
+  let viewerProfile = profile;
+  if (user && viewerProfile === undefined) {
     const supabase = await createClient();
     const { data } = await supabase
       .from("profiles")
-      .select("display_name")
+      .select("display_name, avatar_url")
       .eq("id", user.id)
       .maybeSingle();
-    name = data?.display_name ?? null;
+    viewerProfile = data;
   }
 
   return (
@@ -41,7 +41,10 @@ export async function AppShell({
         <nav aria-label="상단 메뉴" className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           {user ? (
-            <ProfileMenu name={name || user.githubUserName || "나"} />
+            <ProfileMenu
+              name={viewerProfile?.display_name || user.githubUserName || "나"}
+              avatarUrl={viewerProfile?.avatar_url}
+            />
           ) : (
             <GithubSignInButton configured={isSupabaseConfigured()} nextPath={nextPath} />
           )}

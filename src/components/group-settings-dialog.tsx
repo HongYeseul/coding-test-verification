@@ -57,11 +57,11 @@ export function GroupSettingsDialog({
         aria-label="그룹 설정"
         title="그룹 설정"
         onClick={() => setOpen(true)}
-        className="grid size-9 shrink-0 place-items-center rounded-control text-sub hover:bg-soft hover:text-ink"
+        className="btn btn-ghost btn-icon"
       >
         <svg
-          width="18"
-          height="18"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

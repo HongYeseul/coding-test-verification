@@ -49,7 +49,7 @@ export default async function InvitationPage({
           </form>
           <form action={signOutAction}>
             <input type="hidden" name="next" value={invitationPath} />
-            <button type="submit" className="text-[13px] text-sub underline">
+            <button type="submit" className="btn btn-ghost">
               다른 GitHub 계정으로 로그인
             </button>
           </form>

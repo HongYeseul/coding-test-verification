@@ -9,7 +9,13 @@ import { MemberAvatar } from "@/components/member-avatar";
 const itemClassName =
   "block w-full rounded-control px-3 py-2 text-left text-[14px] text-ink hover:bg-soft focus-visible:bg-soft";
 
-export function ProfileMenu({ name }: { name: string }) {
+export function ProfileMenu({
+  name,
+  avatarUrl,
+}: {
+  name: string;
+  avatarUrl?: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -52,11 +58,12 @@ export function ProfileMenu({ name }: { name: string }) {
         aria-label="프로필 메뉴"
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex items-center gap-1 rounded-full py-0.5 pr-1.5 pl-0.5 text-sub hover:bg-soft aria-expanded:bg-soft"
+        className="flex min-h-[var(--control-height)] items-center gap-1 rounded-full py-0.5 pr-1.5 pl-0.5 text-sub hover:bg-soft aria-expanded:bg-soft"
         onClick={() => setOpen(!open)}
       >
         <MemberAvatar
           name={name}
+          avatarUrl={avatarUrl}
           className="grid size-9 border border-line bg-soft text-[13px] font-semibold text-ink"
         />
         <svg

@@ -183,11 +183,11 @@ test("초대코드 조회는 프로필 조회가 끝날 때까지 기다리지 �
   );
 });
 
-test("프로필 조회에 닉네임과 GitHub 아이디, 한 줄 소개를 함께 가져온다", async (t) => {
+test("프로필 조회에 닉네임, GitHub 아이디, 한 줄 소개, 사진을 함께 가져온다", async (t) => {
   const { calls, render } = await renderGroup(t);
   await render();
   const profileCall = calls.find((c) => c.table === "profiles");
-  assert.equal(profileCall.columns, "id, display_name, bio, github_login");
+  assert.equal(profileCall.columns, "id, display_name, bio, github_login, avatar_url");
 });
 
 test("플랫폼 기록이 없으면 플랫폼 계정 조회를 생략한다", async (t) => {

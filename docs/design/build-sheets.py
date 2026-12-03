@@ -422,22 +422,20 @@ def page_parts():
         x += w + 20
     p.append(t(BODY_X, y + 52, "btn-primary · btn · btn-ghost", 11.5, FAINT, 400, MONO))
 
-    # 도장 버튼. 3종과 같은 절에 한 칸 더 둡니다 — 같은 btn-primary인데 혼자 큽니다.
-    by, bw = y + 68, 168
-    p.append(f'<rect x="{BODY_X}" y="{by}" width="{bw}" height="48" rx="10" fill="{PRIMARY}"/>')
-    p.append(seal(BODY_X + 22, by + 12, 24, color="#ffffff"))
-    p.append(t(BODY_X + 60, by + 30, "도장 찍기", 16, "#ffffff", 550))
-    p.append(t(BODY_X + bw + 24, by + 24, "이 서비스에서 가장 큰 버튼입니다. 도장 찍기 창의 제출 버튼으로,", 12, SUB))
-    p.append(t(BODY_X + bw + 24, by + 44, "높이 48px · 모서리 10px이고 채운 면 위라 도장이 흰색입니다.", 12, SUB))
+    by, bw = y + 68, 128
+    p.append(f'<rect x="{BODY_X}" y="{by}" width="{bw}" height="40" rx="8" fill="{PRIMARY}"/>')
+    p.append(seal(BODY_X + 17, by + 12, 16, color="#ffffff"))
+    p.append(t(BODY_X + 41, by + 25, "도장 찍기", 14, "#ffffff", 550))
+    p.append(t(BODY_X + bw + 24, by + 25, "도장 찍기 창에서도 같은 버튼을 씁니다.", 12, SUB))
 
     y = 452
     p.append(rule(y - 42))
     p.append(label(y, "입력", ["포커스 링은", "브랜드 파랑입니다.", "중성 배경 어디서든", "또렷합니다."]))
-    p.append(f'<rect x="{BODY_X}" y="{y - 16}" width="300" height="42" rx="8" fill="{SURFACE}" stroke="{LINE}"/>')
+    p.append(f'<rect x="{BODY_X}" y="{y - 16}" width="300" height="40" rx="8" fill="{SURFACE}" stroke="{LINE}"/>')
     p.append(t(BODY_X + 14, y + 11, "양궁대회", 15, INK))
     fx = BODY_X + 340
-    p.append(f'<rect x="{fx - 3}" y="{y - 19}" width="306" height="48" rx="10" fill="none" stroke="{BRAND}" stroke-width="2"/>')
-    p.append(f'<rect x="{fx}" y="{y - 16}" width="300" height="42" rx="8" fill="{SURFACE}" stroke="{LINE}"/>')
+    p.append(f'<rect x="{fx - 3}" y="{y - 19}" width="306" height="46" rx="10" fill="none" stroke="{BRAND}" stroke-width="2"/>')
+    p.append(f'<rect x="{fx}" y="{y - 16}" width="300" height="40" rx="8" fill="{SURFACE}" stroke="{LINE}"/>')
     p.append(t(fx + 14, y + 11, "완전탐색, 재귀", 15, INK))
     p.append(t(BODY_X, y + 58, "기본", 11.5, FAINT, 400, MONO))
     p.append(t(fx, y + 58, "포커스", 11.5, FAINT, 400, MONO))

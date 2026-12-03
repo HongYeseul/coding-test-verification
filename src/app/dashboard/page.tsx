@@ -34,7 +34,7 @@ export default async function DashboardPage({
   const [{ data: profile }, { data: membershipData }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name")
+      .select("display_name, avatar_url")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -66,7 +66,7 @@ export default async function DashboardPage({
   ).length;
 
   return (
-    <AppShell user={user} profileName={profile?.display_name ?? null}>
+    <AppShell user={user} profile={profile}>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1>내 그룹</h1>

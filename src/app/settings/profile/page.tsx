@@ -31,7 +31,7 @@ export default async function ProfileSettingsPage({
   const name = profile?.display_name || handle || "내 프로필";
 
   return (
-    <AppShell user={user} profileName={profile?.display_name ?? null}>
+    <AppShell user={user} profile={profile}>
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-4 sm:gap-5">
           <MemberAvatar

@@ -10,12 +10,14 @@ import {
 } from "@/app/actions/proofs";
 import { CancelProofButton } from "@/components/cancel-proof-button";
 import { CheerButton, HeartIcon } from "@/components/cheer-button";
+import { MemberAvatar } from "@/components/member-avatar";
 import { Seal } from "@/components/seal";
 
 export type ProofRecord = {
   id: string;
   title: string;
   memberName: string;
+  memberAvatarUrl: string | null;
   memberHandle: string | null;
   memberBio: string | null;
   isMine: boolean;
@@ -183,10 +185,17 @@ export function ProofRecordList({
             <span className="block truncate text-[17px] font-semibold">
               {item.title}
             </span>
-            <span className="mt-1 block truncate text-[13px] text-sub">
-              {item.memberName}
-              {item.isMine ? " · 나" : ""}
-              {item.tags.length > 0 && ` · ${item.tags.join(" · ")}`}
+            <span className="mt-1 flex items-center gap-1.5 text-[13px] text-sub">
+              <MemberAvatar
+                name={item.memberName}
+                avatarUrl={item.memberAvatarUrl}
+                className="grid size-5 bg-soft text-[10px]"
+              />
+              <span className="truncate">
+                {item.memberName}
+                {item.isMine ? " · 나" : ""}
+                {item.tags.length > 0 && ` · ${item.tags.join(" · ")}`}
+              </span>
             </span>
           </span>
           <span className="hidden font-mono text-[12px] text-sub tabular-nums sm:block">
@@ -319,14 +328,21 @@ export function ProofRecordList({
                 )}
                 <div>
                   <p className="text-[13px] text-sub">작성자</p>
-                  <p>
-                    {record.memberName}
-                    {record.memberHandle && (
-                      <span className="ml-1 font-mono text-[13px] text-sub">
-                        @{record.memberHandle}
-                      </span>
-                    )}
-                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <MemberAvatar
+                      name={record.memberName}
+                      avatarUrl={record.memberAvatarUrl}
+                      className="grid size-8 bg-soft text-[12px] text-sub"
+                    />
+                    <p className="min-w-0 wrap-anywhere">
+                      {record.memberName}
+                      {record.memberHandle && (
+                        <span className="ml-1 font-mono text-[13px] text-sub">
+                          @{record.memberHandle}
+                        </span>
+                      )}
+                    </p>
+                  </div>
                   {record.memberBio && (
                     <p className="mt-1 text-[13px] text-sub">
                       {record.memberBio}
@@ -428,7 +444,7 @@ export function ProofRecordList({
                         value="APPROVED"
                         className="btn btn-primary flex-[1.4]"
                       >
-                        <Seal className="size-5 text-primary-ink" tilt="-6deg" />
+                        <Seal className="size-4 text-primary-ink" tilt="-6deg" />
                         승인
                       </button>
                     </div>

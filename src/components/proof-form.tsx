@@ -634,7 +634,7 @@ export function ProofForm({
           setOpen(true);
         }}
       >
-        <Seal className="size-5 text-primary-ink" tilt="-6deg" />
+        <Seal className="size-4 text-primary-ink" tilt="-6deg" />
         {openLabel}
       </button>
       {!open && message && (
@@ -744,9 +744,9 @@ export function ProofForm({
               disabled={
                 busy || preparing || (photoRequired && !prepared) || seatDone
               }
-              className="btn btn-primary min-h-12 gap-2 rounded-[10px] px-5 text-[16px]"
+              className="btn btn-primary"
             >
-              <Seal className="size-6 text-primary-ink" tilt="-6deg" />
+              <Seal className="size-4 text-primary-ink" tilt="-6deg" />
               {busy ? "찍는 중…" : submitLabel}
             </button>
           </div>

@@ -54,7 +54,7 @@ export function GithubSignInButton({
         type="button"
         disabled={!configured || loading}
         onClick={signIn}
-        className="btn btn-primary text-[13px]"
+        className="btn btn-primary"
       >
         {loading ? "GitHub로 이동하는 중…" : "GitHub로 계속하기"}
       </button>

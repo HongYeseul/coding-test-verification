@@ -38,7 +38,7 @@ function ThemeIcon({ theme }: { theme: Theme }) {
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="size-[18px]"
+      className="size-4"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.8}
@@ -110,7 +110,7 @@ export function ThemeToggle() {
       onClick={() => choose(next)}
       title={description}
       aria-label={description}
-      className="grid size-9 place-items-center rounded-control text-sub hover:bg-soft"
+      className="btn btn-ghost btn-icon"
     >
       <ThemeIcon theme={theme} />
     </button>

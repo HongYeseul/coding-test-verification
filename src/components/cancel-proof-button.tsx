@@ -15,7 +15,7 @@ export function CancelProofButton({
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="text-[13px] text-danger underline disabled:cursor-wait"
+      className="btn btn-ghost text-danger hover:text-danger disabled:cursor-wait"
       onClick={(event) => {
         // 되돌릴 수 없는 일이라 한 번 묻습니다. 사진 삭제를 마저 하는 다시 시도는 묻지 않습니다.
         if (retry) return;

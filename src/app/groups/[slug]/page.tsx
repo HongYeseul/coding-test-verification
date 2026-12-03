@@ -48,6 +48,7 @@ type ProfileRow = {
   display_name: string;
   bio: string | null;
   github_login: string | null;
+  avatar_url: string | null;
 };
 
 type PlatformAccountRow = {
@@ -285,7 +286,7 @@ export default async function GroupPage({
         : Promise.resolve({ data: false }),
     ]);
 
-  const overview = overviewResult.error
+  const overviewData = overviewResult.error
     ? null
     : (overviewResult.data as GroupOverviewData | null);
 
@@ -294,11 +295,18 @@ export default async function GroupPage({
   const { data: profileData } = memberIds.length
     ? await supabase
         .from("profiles")
-        .select("id, display_name, bio, github_login")
+        .select("id, display_name, bio, github_login, avatar_url")
         .in("id", memberIds)
     : { data: [] };
   const profiles = (profileData ?? []) as ProfileRow[];
   const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+  const overview = overviewData && {
+    ...overviewData,
+    members: overviewData.members.map((member) => ({
+      ...member,
+      avatarUrl: profileById.get(member.userId)?.avatar_url ?? null,
+    })),
+  };
   const activeMemberIds = memberships
     .filter((membership) => membership.status === "ACTIVE")
     .map((membership) => membership.user_id);
@@ -561,6 +569,7 @@ export default async function GroupPage({
   ];
 
   const records: ProofRecord[] = proofs.map((proof) => {
+    const profile = profileById.get(proof.user_id);
     const account = accountById.get(proof.platform_account_id ?? "");
     const review = reviewByProofId.get(proof.id);
     const active = proof.verification_status !== "CANCELING";
@@ -572,9 +581,10 @@ export default async function GroupPage({
       id: proof.id,
       // 사진 없는 기록의 problem_key는 재시도를 막는 열쇠일 뿐이라 보여주지 않습니다.
       title: proof.problem_title || untitledRecordTitle(proof),
-      memberName: profileById.get(proof.user_id)?.display_name ?? "멤버",
-      memberHandle: githubHandle(profileById.get(proof.user_id)?.github_login),
-      memberBio: profileById.get(proof.user_id)?.bio ?? null,
+      memberName: profile?.display_name ?? "멤버",
+      memberAvatarUrl: profile?.avatar_url ?? null,
+      memberHandle: githubHandle(profile?.github_login),
+      memberBio: profile?.bio ?? null,
       isMine: proof.user_id === user.id,
       date,
       time,
@@ -622,10 +632,7 @@ export default async function GroupPage({
   });
 
   return (
-    <AppShell
-      user={user}
-      profileName={profileById.get(user.id)?.display_name ?? null}
-    >
+    <AppShell user={user} profile={profileById.get(user.id) ?? null}>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-1">
@@ -803,7 +810,7 @@ export default async function GroupPage({
             defaultValue={proofNameQuery}
             maxLength={80}
             placeholder="이름 검색"
-            className="w-36"
+            className="w-36 max-w-full"
           />
           <select
             name="proofMember"
@@ -838,12 +845,12 @@ export default async function GroupPage({
           {hasProofFilters && (
             <Link
               href={`/groups/${group.slug}${weekQuery ? `?${weekQuery}` : ""}#proof-records`}
-              className="text-[13px] text-sub underline"
+              className="btn btn-ghost"
             >
               초기화
             </Link>
           )}
-          <span className="ml-auto text-[13px] text-sub tabular-nums">
+          <span className="basis-full text-right text-[13px] text-sub tabular-nums">
             {proofDate && `${proofDate} · `}
             {records.length === PROOF_LIST_LIMIT
               ? `최신 ${PROOF_LIST_LIMIT}건`
