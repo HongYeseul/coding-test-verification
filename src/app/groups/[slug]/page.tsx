@@ -15,7 +15,6 @@ import { requireUser } from "@/lib/auth";
 import { firstQueryValue } from "@/lib/form";
 import { GroupActivity } from "@/components/group-activity";
 import { GroupOverview } from "@/components/group-overview";
-import { TodayStrip } from "@/components/today-strip";
 import { GroupProblems } from "@/components/group-problems";
 import { DiscordMark } from "@/components/discord-mark";
 import { GroupSettingsDialog } from "@/components/group-settings-dialog";
@@ -117,7 +116,7 @@ const proofStatusTones: Record<string, ProofRecord["statusTone"]> = {
   CANCELING: "rejected",
 };
 
-const PROOF_LIST_LIMIT = 50;
+const PROOF_PAGE_SIZE = 10;
 const proofStatusFilters = [
   "all",
   "participating",
@@ -229,6 +228,14 @@ export default async function GroupPage({
   );
   const proofDate = validDate(firstQueryValue(query.proofDate) ?? "");
   const requestedWeek = validDate(firstQueryValue(query.week) ?? "");
+  const requestedPage = Number(firstQueryValue(query.proofPage));
+  const proofPage =
+    Number.isInteger(requestedPage) &&
+    requestedPage > 0 &&
+    Number.isSafeInteger(requestedPage * PROOF_PAGE_SIZE)
+      ? requestedPage
+      : 1;
+  const proofOffset = (proofPage - 1) * PROOF_PAGE_SIZE;
   const { supabase, user } = await requireUser(`/groups/${slug}`);
   const { data: group } = await supabase
     .from("groups")
@@ -325,6 +332,32 @@ export default async function GroupPage({
     !proofNameQuery ||
     matchingMemberIds.includes(memberFilter);
 
+  // 이번 주가 아닐 때만 주소에 주를 남겨 링크와 폼 사이에서 유지합니다.
+  const selectedWeek =
+    overview && overview.weekStart !== overview.currentWeekStart
+      ? overview.weekStart
+      : null;
+  const proofFilterParams = new URLSearchParams();
+  if (proofNameQuery) proofFilterParams.set("proofQuery", proofNameQuery);
+  if (memberFilter) proofFilterParams.set("proofMember", memberFilter);
+  if (proofStatus !== "all") proofFilterParams.set("proofStatus", proofStatus);
+  if (proofPeriod !== "all") proofFilterParams.set("proofPeriod", proofPeriod);
+  if (proofDate) proofFilterParams.set("proofDate", proofDate);
+  const proofFilterQuery = proofFilterParams.toString();
+  const groupSlug = group.slug;
+  function recordsHref(params: URLSearchParams) {
+    if (selectedWeek) params.set("week", selectedWeek);
+    const search = params.toString();
+    return `/groups/${groupSlug}${search ? `?${search}` : ""}#proof-records`;
+  }
+
+  function proofPageHref(page: number) {
+    const params = new URLSearchParams(proofFilterParams);
+    if (page > 1) params.set("proofPage", String(page));
+    return recordsHref(params);
+  }
+
+  let proofCount = 0;
   let proofData: unknown[] = [];
   if (
     (!requestedMember || memberFilter) &&
@@ -335,6 +368,7 @@ export default async function GroupPage({
       .from("proofs")
       .select(
         "id, user_id, platform_account_id, problem_key, problem_url, problem_title, accepted_at, verification_status, evidence_path, solution_code, tags",
+        { count: "exact" },
       )
       .eq("group_id", group.id);
     if (memberFilter) proofRequest = proofRequest.eq("user_id", memberFilter);
@@ -380,9 +414,18 @@ export default async function GroupPage({
 
     const response = await proofRequest
       .order("accepted_at", { ascending: false })
-      .limit(PROOF_LIST_LIMIT);
+      .order("id", { ascending: false })
+      .range(proofOffset, proofOffset + PROOF_PAGE_SIZE - 1);
     proofData = response.data ?? [];
+    proofCount = response.count ?? proofData.length;
+    if (
+      proofPage > 1 &&
+      (response.status === 416 || (!response.error && proofOffset >= proofCount))
+    ) {
+      redirect(proofPageHref(1));
+    }
   }
+  const proofPageCount = Math.ceil(proofCount / PROOF_PAGE_SIZE);
 
   // 착석 스터디는 오늘 내 기록이 없는지·앉아만 있는지·끝났는지에 따라 도장이 갈립니다.
   const studyTodayDate = overview?.today ?? studyToday();
@@ -495,7 +538,6 @@ export default async function GroupPage({
 
   const canReview = ["OWNER", "REVIEWER"].includes(currentMembership.role);
   const recordsTitle = group.is_coding_study ? "풀이 기록" : "인증 기록";
-  // tabHref의 groupSlug처럼, 안쪽 함수에서는 좁혀진 group 대신 값을 꺼내 씁니다.
   const isCodingStudy = group.is_coding_study;
   const untitledRecordTitle = (proof: ProofRow) => {
     if (proof.evidence_path)
@@ -516,18 +558,6 @@ export default async function GroupPage({
       membership.role !== "OWNER" &&
       membership.user_id !== user.id,
   );
-  // 이번 주가 아닐 때만 주소에 주를 남겨 링크와 폼 사이에서 유지합니다.
-  const weekQuery =
-    overview && overview.weekStart !== overview.currentWeekStart
-      ? `week=${overview.weekStart}`
-      : "";
-  const proofFilterParams = new URLSearchParams();
-  if (proofNameQuery) proofFilterParams.set("proofQuery", proofNameQuery);
-  if (memberFilter) proofFilterParams.set("proofMember", memberFilter);
-  if (proofStatus !== "all") proofFilterParams.set("proofStatus", proofStatus);
-  if (proofPeriod !== "all") proofFilterParams.set("proofPeriod", proofPeriod);
-  if (proofDate) proofFilterParams.set("proofDate", proofDate);
-  const proofFilterQuery = proofFilterParams.toString();
   const hasProofFilters = Boolean(
     memberFilter ||
     proofNameQuery ||
@@ -540,14 +570,11 @@ export default async function GroupPage({
     overview?.members.reduce((total, member) => total + member.pending, 0) ?? 0;
 
   // 탭은 기간과 선택한 주만 유지하고 나머지 조건은 탭이 정합니다.
-  const groupSlug = group.slug;
   function tabHref(extra: Record<string, string>) {
     const params = new URLSearchParams();
     if (proofPeriod !== "all") params.set("proofPeriod", proofPeriod);
-    if (weekQuery && overview) params.set("week", overview.weekStart);
     for (const [key, value] of Object.entries(extra)) params.set(key, value);
-    const search = params.toString();
-    return `/groups/${groupSlug}${search ? `?${search}` : ""}#proof-records`;
+    return recordsHref(params);
   }
 
   const mineTab = memberFilter === user.id;
@@ -746,16 +773,13 @@ export default async function GroupPage({
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-6">
         <div className="min-w-0">
       {overview ? (
-        <>
-          <TodayStrip data={overview} currentUserId={user.id} />
-          <GroupOverview
-            data={overview}
-            groupId={group.id}
-            currentUserId={user.id}
-            groupSlug={group.slug}
-            proofFilterQuery={proofFilterQuery}
-          />
-        </>
+        <GroupOverview
+          data={overview}
+          groupId={group.id}
+          currentUserId={user.id}
+          groupSlug={group.slug}
+          proofFilterQuery={proofFilterQuery}
+        />
       ) : (
         <p
           role="alert"
@@ -800,8 +824,8 @@ export default async function GroupPage({
           {proofDate && (
             <input type="hidden" name="proofDate" value={proofDate} />
           )}
-          {weekQuery && overview && (
-            <input type="hidden" name="week" value={overview.weekStart} />
+          {selectedWeek && (
+            <input type="hidden" name="week" value={selectedWeek} />
           )}
           <input
             type="search"
@@ -844,17 +868,14 @@ export default async function GroupPage({
           </button>
           {hasProofFilters && (
             <Link
-              href={`/groups/${group.slug}${weekQuery ? `?${weekQuery}` : ""}#proof-records`}
+              href={recordsHref(new URLSearchParams())}
               className="btn btn-ghost"
             >
               초기화
             </Link>
           )}
           <span className="basis-full text-right text-[13px] text-sub tabular-nums">
-            {proofDate && `${proofDate} · `}
-            {records.length === PROOF_LIST_LIMIT
-              ? `최신 ${PROOF_LIST_LIMIT}건`
-              : `${proofDate ? "" : "최신순 · "}${records.length}건`}
+            {proofDate || "최신순"} · {proofCount.toLocaleString("ko-KR")}건
           </span>
         </ProofFilterForm>
 
@@ -874,6 +895,27 @@ export default async function GroupPage({
               : "도장 찍기로 첫 기록을 남겨보세요."
           }
         />
+        {proofPageCount > 1 && (
+          <nav aria-label="기록 페이지" className="mt-4 flex items-center justify-center gap-3">
+            {proofPage > 1 ? (
+              <Link href={proofPageHref(proofPage - 1)} prefetch={false} className="btn">
+                이전
+              </Link>
+            ) : (
+              <button type="button" disabled className="btn">이전</button>
+            )}
+            <span className="text-[13px] text-sub tabular-nums">
+              {proofPage} / {proofPageCount}
+            </span>
+            {proofPage < proofPageCount ? (
+              <Link href={proofPageHref(proofPage + 1)} prefetch={false} className="btn">
+                다음
+              </Link>
+            ) : (
+              <button type="button" disabled className="btn">다음</button>
+            )}
+          </nav>
+        )}
       </section>
         </div>
 

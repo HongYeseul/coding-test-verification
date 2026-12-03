@@ -634,7 +634,7 @@ export function ProofForm({
           setOpen(true);
         }}
       >
-        <Seal className="size-4 text-primary-ink" tilt="-6deg" />
+        <Seal className="size-4 text-primary-ink" tilt="0deg" />
         {openLabel}
       </button>
       {!open && message && (

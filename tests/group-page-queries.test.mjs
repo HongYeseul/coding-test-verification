@@ -28,10 +28,14 @@ async function renderGroup(
     from(table) {
       const filters = [];
       let single = false;
+      const order = [];
       let columns = "";
+      let countMode;
+      let range = null;
       const query = {
-        select(selected) {
+        select(selected, options) {
           columns = selected ?? "";
+          countMode = options?.count;
           return query;
         },
         eq(...args) {
@@ -61,7 +65,12 @@ async function renderGroup(
           filters.push(["lt", ...args]);
           return query;
         },
-        order() {
+        order(...args) {
+          order.push(args);
+          return query;
+        },
+        range(from, to) {
+          range = [from, to];
           return query;
         },
         limit() {
@@ -72,7 +81,7 @@ async function renderGroup(
           return query;
         },
         then(resolve, reject) {
-          calls.push({ table, filters, single, columns });
+          calls.push({ table, filters, single, columns, order, countMode, range });
           const rows = {
             groups: {
               id: "group",
@@ -91,10 +100,16 @@ async function renderGroup(
             platform_accounts: [],
             group_invite_codes: null,
           };
-          return Promise.resolve({ data: rows[table], error: null }).then(
-            resolve,
-            reject,
-          );
+          const data = rows[table];
+          if (range && range[0] > 0 && range[0] >= data.length) {
+            return Promise.resolve({ data: null, error: { code: "PGRST103" }, status: 416 })
+              .then(resolve, reject);
+          }
+          return Promise.resolve({
+            data: range ? data.slice(range[0], range[1] + 1) : data,
+            count: countMode === "exact" ? data.length : null,
+            error: null,
+          }).then(resolve, reject);
         },
       };
       return query;
@@ -134,7 +149,7 @@ async function renderGroup(
     `
     const { requireUser, redirect, notFound, githubHandle, isRecordKind, isActivityKind, studyToday } = globalThis.__groupPageImports;
     const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
-    const Link='a', ProofForm='form', StatusMessage='div', GroupOverview='section', TodayStrip='div', GroupActivity='div', InvitePopover='div', GroupProblems='section', GroupSettingsDialog='div', DiscordMark='svg', AppShell='main', ProofRecordList='div', ProofFilterForm='form';
+    const Link='a', ProofForm='form', StatusMessage='div', GroupOverview='section', GroupActivity='div', InvitePopover='div', GroupProblems='section', GroupSettingsDialog='div', DiscordMark='svg', AppShell='main', ProofRecordList='div', ProofFilterForm='form';
     const problemLink=(value)=>value ? { url: value, platform: '플랫폼' } : null;
     const approveMembershipAction=()=>{}, rotateInviteCodeAction=()=>{}, setMemberRoleAction=()=>{}, deleteProofAction=()=>{}, reviewProofAction=()=>{};
     const firstQueryValue=(value)=>value, getSiteUrl=()=>"https://example.invalid";
@@ -391,15 +406,67 @@ test("과거 주에서도 적용한 필터를 주간 이동 링크에 유지한�
   );
 });
 
+test("풀이 기록은 10개씩 조회하고 페이지 링크에 필터를 유지한다", async (t) => {
+  const proofs = Array.from({ length: 23 }, (_, index) => ({
+    id: `proof-${index}`,
+    user_id: "user",
+    accepted_at: "2026-09-05T00:00:00Z",
+    verification_status: "PENDING",
+  }));
+  const { calls, render } = await renderGroup(t, {
+    proofs,
+    searchParams: {
+      week: "2026-08-31",
+      proofMember: "user",
+      proofStatus: "pending",
+      proofDate: "2026-09-05",
+      proofPage: "2",
+    },
+    overview: weekOverview(),
+  });
+  const tree = await render();
+  const proofQuery = calls.find((call) => call.table === "proofs" && !isProblemQuery(call));
+  assert.equal(proofQuery.countMode, "exact");
+  assert.deepEqual(proofQuery.range, [10, 19]);
+  assert.deepEqual(proofQuery.order, [
+    ["accepted_at", { ascending: false }],
+    ["id", { ascending: false }],
+  ]);
+
+  const recordList = findNode(tree, (node) => Array.isArray(node.props?.records));
+  assert.equal(recordList.props.records.length, 10);
+  assert.equal(recordList.props.records[0].id, "proof-10");
+  const nav = findNode(tree, (node) => node.props?.["aria-label"] === "기록 페이지");
+  const urls = nav.children.filter((child) => child.type === "a")
+    .map((child) => new URL(child.props.href, "https://example.invalid"));
+  const filters = "proofMember=user&proofStatus=pending&proofDate=2026-09-05";
+  assert.deepEqual(urls.map((url) => url.search), [
+    `?${filters}&week=2026-08-31`,
+    `?${filters}&proofPage=3&week=2026-08-31`,
+  ]);
+  assert.ok(urls.every((url) => url.hash === "#proof-records"));
+});
+
+test("기록이 줄어 요청한 페이지가 없어지면 필터를 유지한 채 첫 페이지로 이동한다", async (t) => {
+  const { render } = await renderGroup(t, {
+    searchParams: { proofStatus: "pending", proofPage: "2" },
+  });
+  await assert.rejects(render, /redirect:\/groups\/study\?proofStatus=pending#proof-records/);
+});
+
 function findOverview(node) {
+  return findNode(node, (entry) => entry.type === "section" && entry.props?.data);
+}
+
+function findNode(node, predicate) {
   if (!node || typeof node !== "object") return null;
-  if (node.type === "section" && node.props?.data) return node;
+  if (predicate(node)) return node;
   const children = [
     ...(Array.isArray(node.children) ? node.children : []),
     ...(Array.isArray(node.props?.children) ? node.props.children : []),
   ];
   for (const child of children.flat(Infinity)) {
-    const found = findOverview(child);
+    const found = findNode(child, predicate);
     if (found) return found;
   }
   return null;

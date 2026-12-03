@@ -40,6 +40,15 @@ export const RELEASES: Release[] = [
   {
     surface: "WEB",
     date: "2026-12-03",
+    summary: "그룹 기록을 최신순으로 10개씩 볼 수 있습니다.",
+    highlights: [
+      "페이지를 넘길 때 검색과 필터 유지",
+      "오늘 인증 인원과 멤버별 기록을 주간 도장판에 표시",
+    ],
+  },
+  {
+    surface: "WEB",
+    date: "2026-12-03",
     summary: "웹 버튼과 입력창을 보기 편하게 맞췄습니다.",
     highlights: [
       "버튼과 기록 필터의 높이와 모서리 통일",
