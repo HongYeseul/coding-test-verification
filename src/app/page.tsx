@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
-import { GithubSignInButton } from "@/components/github-sign-in-button";
 import { ReleaseNotes } from "@/components/release-notes";
 import { StatusMessage } from "@/components/status-message";
 import { getOptionalUser } from "@/lib/auth";
@@ -17,25 +16,6 @@ function Figure({ children }: { children: number }) {
     <span className="font-[650] text-ink tabular-nums">{children}</span>
   );
 }
-
-const steps = [
-  {
-    number: "01",
-    title: "초대 확인",
-    description: "그룹에서 받은 초대코드나 초대 링크가 있어야 가입할 수 있습니다.",
-  },
-  {
-    number: "02",
-    title: "소유자 승인",
-    description: "로그인 후 소유자가 승인하면 그룹 기록이 열립니다.",
-  },
-  {
-    number: "03",
-    title: "도장 찍기",
-    description:
-      "사진이나 한 줄 메모로 도장을 찍습니다. 검수자가 검수하거나 바로 인정됩니다.",
-  },
-];
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const configured = isSupabaseConfigured();
@@ -55,78 +35,34 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const groups = directory?.groups ?? [];
 
   return (
-    <AppShell
-      actions={<span className="text-[13px] text-sub">가입은 초대로</span>}
-    >
+    <AppShell user={null} nextPath={next}>
       <header className="mb-6">
-        <h1>매일 하기로 한 일을 함께 확인합니다.</h1>
-        <p className="mt-1 max-w-2xl text-[15px] text-sub">
-          코딩 테스트, 기상, 운동 무엇이든 스터디가 정합니다. 공개로 연 스터디는
-          순위를 로그인 없이 볼 수 있고, 인증 사진과 기록은 그룹 멤버만 봅니다.
+        <h1>스터디 둘러보기</h1>
+        <p className="mt-1 text-[15px] text-sub">
+          코딩 테스트, 기상, 운동을 스터디 멤버와 함께 기록합니다.
         </p>
       </header>
 
-      <section className="grid gap-5 sm:grid-cols-2">
-        <div className="grid content-start gap-3 rounded-surface border border-line bg-soft p-5">
-          <h2>GitHub로 로그인</h2>
-          <p className="text-[13px] text-sub">
-            초대받은 사람인지는 GitHub 계정으로 확인합니다.
+      <div className="mb-6 empty:mb-0">
+        <StatusMessage
+          error={authErrorMessage(firstQueryValue(query.auth_error)) ??
+            (!configured ? "지금은 로그인할 수 없습니다." : undefined)}
+        />
+      </div>
+
+      <section aria-label="스터디 목록">
+        {directory && groups.length > 0 && (
+          <p className="mb-3 text-[13px] text-sub">
+            스터디 <Figure>{groups.length}</Figure>개 · 멤버{" "}
+            <Figure>{directory.totalMembers}</Figure>명
+            {directory.totalApproved > 0 && (
+              <>
+                {" · "}누적 인증{" "}
+                <Figure>{directory.totalApproved}</Figure>번
+              </>
+            )}
           </p>
-          <div className="mt-2">
-            <GithubSignInButton configured={configured} nextPath={next} />
-          </div>
-          {query.auth_error && (
-            <StatusMessage
-              error={authErrorMessage(firstQueryValue(query.auth_error))}
-            />
-          )}
-          {!configured && (
-            <p className="text-[13px] text-sub">
-              현재는 프로젝트 설정 단계입니다. Supabase를 연결하면 로그인을
-              쓸 수 있습니다.
-            </p>
-          )}
-        </div>
-
-        <div>
-          <h2 className="mb-3">그룹이 열리기까지</h2>
-          <ol className="rounded-surface border border-line bg-surface">
-            {steps.map((step) => (
-              <li
-                key={step.number}
-                className="grid grid-cols-[2rem_1fr] gap-3 border-b border-line px-4 py-4 last:border-b-0"
-              >
-                <span className="font-mono text-[13px] text-brand">
-                  {step.number}
-                </span>
-                <div>
-                  <p className="text-[15px] font-semibold">{step.title}</p>
-                  <p className="mt-1 text-[13px] text-sub">
-                    {step.description}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section aria-labelledby="group-directory-title" className="mt-7">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="group-directory-title">함께하고 있는 스터디</h2>
-          {directory && groups.length > 0 && (
-            <p className="text-[13px] text-sub">
-              스터디 <Figure>{groups.length}</Figure>개 · 멤버{" "}
-              <Figure>{directory.totalMembers}</Figure>명
-              {directory.totalApproved > 0 && (
-                <>
-                  {" · "}누적 인증{" "}
-                  <Figure>{directory.totalApproved}</Figure>번
-                </>
-              )}
-            </p>
-          )}
-        </div>
+        )}
 
         {groups.length ? (
           <ul className="rounded-surface border border-line bg-surface">
@@ -163,7 +99,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                       <span className="text-[12px] text-sub tabular-nums">
                         {group.weekApproved
                           ? `이번 주 ${group.weekApproved}번`
-                          : "이번 주 아직 없음"}
+                          : "이번 주 0번"}
                       </span>
                     </span>
                   ) : (
@@ -199,11 +135,14 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             아직 열린 스터디가 없어요. 로그인하면 새 스터디를 만들 수 있어요.
           </p>
         )}
+        <p className="mt-3 text-[13px] text-sub">
+          그룹 가입에는 초대코드나 초대 링크가 필요합니다.
+        </p>
       </section>
 
       {/* 로그인 전에도 무엇이 달라졌는지 보입니다. 확장은 웹스토어 등록 전이라
           자동 갱신이 되지 않아, 새 버전이 나온 것을 알 자리가 여기와 대시보드뿐입니다. */}
-      <div className="mt-7">
+      <div className="mt-6">
         <ReleaseNotes />
       </div>
     </AppShell>

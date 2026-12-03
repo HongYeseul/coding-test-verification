@@ -6,25 +6,13 @@ import { updateGroupSettingsAction } from "@/app/actions/groups";
 import { DiscordMark } from "@/components/discord-mark";
 import {
   RECORD_KINDS,
-  recordKindLabels,
   type RecordKind,
 } from "@/lib/record-goal";
 
-/**
- * 고르는 자리에서는 ‘시각’·‘시간’ 두 글자로 가르지 않습니다. 한 글자 차이라 잘못 읽기 쉽고,
- * 정작 궁금한 것은 무엇이 남느냐입니다. 그래서 제목을 질문으로 두고 짧은 이름은 옆에 답니다.
- */
 const recordKindTitles: Record<RecordKind, string> = {
   NONE: "도장만 찍기",
-  CLOCK: "몇 시에 했는지",
-  DURATION: "얼마나 했는지",
-};
-
-const recordKindNotes: Record<RecordKind, string> = {
-  NONE: "기본값입니다. 도장 하나로 끝납니다.",
-  CLOCK: "도장을 찍으면 그 시각이 함께 남습니다. 기상 스터디처럼 몇 시였는지가 중요할 때 씁니다.",
-  DURATION:
-    "시작할 때와 끝낼 때 두 번 찍으면 그사이가 남습니다. 착석 스터디처럼 얼마나 오래 했는지가 중요할 때 씁니다.",
+  CLOCK: "도장 찍은 시각",
+  DURATION: "착석 시간",
 };
 
 /** 자주 여는 화면이 아니라 본문에 두지 않고 헤더에서 모달로 엽니다. */
@@ -126,8 +114,7 @@ export function GroupSettingsDialog({
               <span>
                 자동 인정
                 <span className="mt-1 block text-[13px] text-sub">
-                  켜면 새 도장은 찍는 순간 인정됩니다. 소유자와 검수자는 나중에
-                  반려할 수 있습니다. 이미 남긴 기록은 그대로 둡니다.
+                  새 도장을 검수 없이 인정합니다.
                 </span>
               </span>
             </label>
@@ -142,15 +129,11 @@ export function GroupSettingsDialog({
               <span>
                 공개 리더보드
                 <span className="mt-1 block text-[13px] text-sub">
-                  켜면 로그인하지 않은 사람도 멤버 닉네임과 승인 건수를 볼 수
-                  있습니다. 사진·문제 링크·검수 내용은 공개되지 않습니다. 끄더라도
-                  그룹 이름과 인원수는 첫 화면 목록에 나옵니다.
+                  누구나 닉네임과 인증 건수를 볼 수 있습니다. 그룹 이름과 인원은 항상 공개됩니다.
                 </span>
               </span>
             </label>
 
-            {/* 켜면 코드를 받은 사람은 누구나 바로 기록을 봅니다. 그래서 끔이 기본이고,
-                누가 들어와도 괜찮은 스터디라는 조건을 설명에 먼저 둡니다. */}
             <label className="flex items-start gap-2 text-[15px]">
               <input
                 type="checkbox"
@@ -161,10 +144,8 @@ export function GroupSettingsDialog({
               <span>
                 가입 자동 승인
                 <span className="mt-1 block text-[13px] text-sub">
-                  켜면 초대코드나 초대 링크로 가입을 신청하는 순간 멤버가 됩니다.
-                  코드를 받은 사람은 누구나 바로 기록을 보게 되니, 체험용처럼 누가
-                  들어와도 괜찮은 스터디에서 켜주세요. 켜기 전에 들어온 신청은 멤버
-                  관리에서 승인합니다.
+                  초대코드나 초대 링크로 신청하면 바로 멤버가 됩니다.
+                  이미 대기 중인 신청은 멤버 관리에서 승인할 수 있습니다.
                 </span>
               </span>
             </label>
@@ -178,13 +159,11 @@ export function GroupSettingsDialog({
               />
               <span>
                 사진 필수
-                <span className="mt-1 block text-[13px] text-sub">
-                  끄면 사진 없이 한 줄 메모만으로도 도장을 찍을 수 있습니다.
-                  {/* 풀이 코드는 코딩 테스트 스터디에서만 받습니다. */}
-                  {isCodingStudy &&
-                    " 켜 두어도 풀이 코드를 남기면 사진 없이도 도장이 찍힙니다."}{" "}
-                  이미 남긴 기록은 그대로 둡니다.
-                </span>
+                {isCodingStudy && (
+                  <span className="mt-1 block text-[13px] text-sub">
+                    풀이 코드로도 도장을 찍을 수 있습니다.
+                  </span>
+                )}
               </span>
             </label>
 
@@ -198,15 +177,11 @@ export function GroupSettingsDialog({
               <span>
                 코딩 테스트 스터디
                 <span className="mt-1 block text-[13px] text-sub">
-                  켜면 문제 링크 입력과 ‘우리 그룹이 푼 문제’ 목록을 씁니다.
-                  꺼도 이미 남긴 링크는 지워지지 않고, 다시 켜면 그대로
-                  돌아옵니다.
+                  풀이에 문제 링크를 남길 수 있습니다.
                 </span>
               </span>
             </label>
 
-            {/* 셋을 나란히 놓고 고르게 합니다. 셀렉트는 가장 긴 항목만큼 넓어지고
-                고르기 전에는 하나밖에 못 읽어, 처음 한 번 정하는 설정에 맞지 않습니다. */}
             <fieldset className="border-0 p-0">
               <legend className="p-0 text-[15px]">기록 종류</legend>
               <div className="mt-2 grid gap-3">
@@ -224,22 +199,15 @@ export function GroupSettingsDialog({
                     />
                     <span>
                       {recordKindTitles[kind]}
-                      {kind !== "NONE" && (
+                      {kind === "DURATION" && (
                         <span className="ml-1.5 text-[13px] text-sub">
-                          {recordKindLabels[kind]}
+                          착석·퇴근 도장으로 계산
                         </span>
                       )}
-                      <span className="mt-1 block text-[13px] text-sub">
-                        {recordKindNotes[kind]}
-                      </span>
                     </span>
                   </label>
                 ))}
               </div>
-              <p className="mt-2 text-[13px] text-sub">
-                목표는 멤버마다 따로 정합니다. 바꿔도 이미 찍은 도장은
-                그대로입니다.
-              </p>
             </fieldset>
 
             {/* 주소는 저장하고 나면 다시 보여주지 않습니다. 그 주소를 아는 사람은
@@ -262,9 +230,7 @@ export function GroupSettingsDialog({
                     </span>
                   )}
                   <span className="mt-1 block text-[13px] text-sub">
-                    도장·착석·퇴근·응원·검수가 있을 때마다 디스코드 채널에 한 줄씩
-                    올립니다. 쓰고 있는 서버의 서버 설정 → 연동 → 웹훅에서 주소를
-                    만들어 붙여넣어주세요.
+                    디스코드 서버 설정 → 연동 → 웹훅에서 주소를 복사해 붙여넣어주세요.
                   </span>
                 </span>
               </label>
@@ -275,15 +241,15 @@ export function GroupSettingsDialog({
                 aria-label="디스코드 웹훅 주소"
                 placeholder={
                   hasWebhook
-                    ? "바꿀 때만 새 주소를 붙여넣어주세요"
+                    ? "새 웹훅 주소 (변경 시)"
                     : "https://discord.com/api/webhooks/..."
                 }
                 className="mt-2"
               />
               <p className="mt-2 text-[13px] text-sub">
                 {hasWebhook
-                  ? "주소는 저장된 뒤로 다시 보이지 않습니다. 체크를 풀고 저장하면 지워집니다."
-                  : "주소를 아는 사람은 누구나 그 채널에 글을 쓸 수 있어, 저장한 뒤에는 다시 보여주지 않습니다."}
+                  ? "체크를 풀고 저장하면 연동이 해제됩니다."
+                  : "웹훅 주소는 저장 후 숨겨집니다."}
               </p>
 
               {/* 초대 링크는 웹훅 주소에서 알아낼 수 없어 따로 받습니다. 남에게 주라고
@@ -298,9 +264,7 @@ export function GroupSettingsDialog({
                 className="mt-3"
               />
               <p className="mt-2 text-[13px] text-sub">
-                디스코드 초대 링크를 넣으면 멤버 화면에 ‘디스코드에서 알림 받기’
-                버튼이 생깁니다. 서버 이름 → 초대하기에서 만들고, 만료 기간을
-                ‘없음’으로 해주세요. 기간이 지나면 버튼만 남고 열리지 않습니다.
+                멤버에게 공유할 초대 링크는 만료 기간을 ‘없음’으로 설정해주세요.
               </p>
             </div>
           </div>

@@ -56,7 +56,6 @@ export function ProofForm({
   goalMinutes,
   seatStartMinutes,
   seatFinished,
-  canManage,
 }: {
   groupId: string;
   groupSlug: string;
@@ -71,7 +70,6 @@ export function ProofForm({
   /** 오늘 기록이 이미 끝났는지입니다. 하루는 한 구간입니다. */
   seatFinished: boolean;
   /** 그룹 설정을 바꿀 수 있는지입니다. 설정을 안내하는 문구를 소유자에게만 보입니다. */
-  canManage: boolean;
 }) {
   const router = useRouter();
   // 시각·시간은 그 자체가 근거라, 기록을 남기는 그룹은 사진이 없어도 도장이 찍힙니다.
@@ -394,10 +392,8 @@ export function ProofForm({
     <>
       <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-line px-4 py-6 text-center text-sub">
         <label htmlFor="proof-photo" className="text-[15px]">
-          {isCodingStudy ? "풀이 결과가 보이는 사진 한 장" : "인증 사진 한 장"}
-          {!photoRequired && (
-            <span className="ml-1 text-[13px]">선택</span>
-          )}
+          {isCodingStudy ? "풀이 결과 사진" : "인증 사진"}
+          <span className="ml-1 text-[13px]">{photoRequired ? "필수" : "선택"}</span>
         </label>
         <input
           id="proof-photo"
@@ -412,8 +408,7 @@ export function ProofForm({
           aria-describedby="photo-help"
         />
         <p id="photo-help" className="text-[13px]">
-          복사한 캡처를 붙여넣어도 됩니다 · 20MB까지
-          {!photoRequired && " · 사진 없이 찍어도 됩니다"}
+          최대 20MB · 붙여넣기 가능
         </p>
       </div>
 
@@ -468,9 +463,6 @@ export function ProofForm({
           <span className="text-[13px] text-sub">{clockGoal.description}</span>
         )}
       </div>
-      <p className="text-[13px] text-sub">
-        도장을 찍으면 이 시각이 기록으로 남습니다.
-      </p>
     </div>
   );
 
@@ -493,7 +485,7 @@ export function ProofForm({
         </span>
       </div>
       <p className="text-[13px] text-sub">
-        지금부터 앉습니다. 일어날 때 퇴근 도장을 찍으면 시간이 계산됩니다.
+        자리에서 일어날 때 퇴근 도장을 찍으세요.
       </p>
     </div>
   );
@@ -517,17 +509,14 @@ export function ProofForm({
           </span>
         )}
       </div>
-      <p className="text-[13px] text-sub">
-        퇴근 도장을 찍으면 지금까지의 시간이 기록으로 남습니다.
-      </p>
       {/* 퇴근 시각이 지금이 아닐 때 쓰는 통로라 접어 둡니다. */}
       <details className="rounded-control border border-line px-4 py-3">
         <summary className="text-[13px] text-sub">
-          퇴근 시각이 지금이 아닌가요?
+          착석 시간 직접 입력
         </summary>
         <div className="mt-3 grid gap-2">
           <label htmlFor="proof-duration-hours" className="text-[13px] text-sub">
-            앉아 있던 시간을 직접 적습니다.
+            착석 시간
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -596,9 +585,7 @@ export function ProofForm({
           </span>
         )}
       </div>
-      <p className="text-[13px] text-sub">
-        하루는 한 구간이라 오늘은 더 찍을 수 없습니다.
-      </p>
+      <p className="text-[13px] text-sub">착석 기록은 하루 한 번 남길 수 있어요.</p>
     </div>
   );
 
@@ -631,8 +618,7 @@ export function ProofForm({
         aria-describedby="tags-help"
       />
       <p id="tags-help" className="text-[13px] text-sub">
-        쉼표로 나눠 적습니다. {MAX_TAGS}개까지, 하나에 {MAX_TAG_LENGTH}자까지 넣을 수 있습니다.
-        나중에 무엇을 연습해왔는지 훑어볼 때 씁니다.
+        쉼표로 구분 · 최대 {MAX_TAGS}개 · 태그당 {MAX_TAG_LENGTH}자
       </p>
     </div>
   );
@@ -737,14 +723,11 @@ export function ProofForm({
                     // 주소를 알아봤다는 걸 바로 돌려줍니다. 틀린 주소는 등록할 때 알립니다.
                     <span className="inline-flex items-center gap-1.5 text-brand">
                       <span aria-hidden="true">✓</span>
-                      {linkPlatform} 문제로 남깁니다. 다른 멤버가 바로 풀어볼 수
-                      있습니다.
+                      {linkPlatform} 문제
                     </span>
                   ) : (
                     <>
-                      {PROBLEM_PLATFORM_NAMES.join(", ")}의 https 주소만
-                      받습니다. 넣으면 다른 멤버가 같은 문제를 바로 풀어볼 수
-                      있습니다.
+                      {PROBLEM_PLATFORM_NAMES.join(", ")}의 HTTPS 링크
                     </>
                   )}
                 </p>
@@ -754,36 +737,18 @@ export function ProofForm({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-[13px] text-sub">
-              {seatDone
-                ? "오늘 기록은 이미 끝났습니다. 내일 다시 앉을 때 찍어주세요."
-                : seatOpen
-                  ? "퇴근 도장을 찍으면 착석 시각과의 차이가 시간으로 남습니다."
-                  : autoApprove
-                    ? "등록 시각이 기록되고 바로 인정됩니다."
-                    : "등록 시각이 기록되고 검수 대기 상태가 됩니다."}
+              {!seatDone && !seatOpen && (autoApprove ? "자동 인정" : "검수 대기")}
             </span>
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              {/* 버튼이 왜 눌리지 않는지 그 자리에서 알려줍니다. */}
-              {photoRequired && !prepared && !preparing && !busy && (
-                <span className="max-w-[280px] text-[13px] text-sub">
-                  사진을 고르면 도장을 찍을 수 있습니다.{" "}
-                  {/* 설정은 소유자만 열 수 있어 멤버에게는 끄는 길 대신 규칙이라고 알립니다. */}
-                  {canManage
-                    ? "사진 필수는 스터디 이름 옆 설정에서 끌 수 있습니다."
-                    : "사진 필수는 소유자가 정한 규칙입니다."}
-                </span>
-              )}
-              <button
-                type="submit"
-                disabled={
-                  busy || preparing || (photoRequired && !prepared) || seatDone
-                }
-                className="btn btn-primary min-h-12 gap-2 rounded-[10px] px-5 text-[16px]"
-              >
-                <Seal className="size-6 text-primary-ink" tilt="-6deg" />
-                {busy ? "찍는 중…" : submitLabel}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={
+                busy || preparing || (photoRequired && !prepared) || seatDone
+              }
+              className="btn btn-primary min-h-12 gap-2 rounded-[10px] px-5 text-[16px]"
+            >
+              <Seal className="size-6 text-primary-ink" tilt="-6deg" />
+              {busy ? "찍는 중…" : submitLabel}
+            </button>
           </div>
           <p role="status" aria-live="polite" className="mt-3 text-[15px]">
             {message}

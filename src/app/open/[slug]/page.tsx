@@ -54,20 +54,7 @@ export default async function PublicGroupBoardPage({
   const leadWeek = members[0]?.weekApproved ?? 0;
 
   return (
-    <AppShell
-      context={board.name}
-      actions={
-        user ? (
-          <Link href="/dashboard" className="text-[13px] text-sub">
-            내 그룹
-          </Link>
-        ) : (
-          <Link href="/" className="text-[13px] text-sub">
-            로그인
-          </Link>
-        )
-      }
-    >
+    <AppShell user={user}>
       <header className="mb-6">
         <h1>{board.name}</h1>
         <p className="mt-1 text-[15px] text-sub tabular-nums">
@@ -129,12 +116,10 @@ export default async function PublicGroupBoardPage({
       )}
 
       <p className="mt-3 text-[12px] text-sub">
-        이번 주 인정 건수가 많은 순입니다. 한 주는 월요일에 시작합니다.
+        이번 주 인증순 · 동률이면 누적 인증순
       </p>
 
       <p className="mt-7 text-[13px] text-sub">
-        공개되는 값은 닉네임과 인정 건수뿐입니다. 인증 사진·문제 링크·검수
-        내용은 그룹 멤버만 볼 수 있습니다.{" "}
         <Link href="/" className="underline">
           다른 스터디 둘러보기
         </Link>

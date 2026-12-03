@@ -12,11 +12,6 @@ function longDate(value: string) {
   }).format(new Date(`${value}T12:00:00+09:00`));
 }
 
-/**
- * 오늘 띠. 서로 독려하는 서비스인데 ‘오늘 누가 찍었는지’가 표 안에 묻혀 있어
- * 헤더 바로 아래에 오늘만 따로 띄웁니다. 남은 사람을 지목하지 않고,
- * 남은 사람이 나일 때만 이름을 부릅니다.
- */
 export function TodayStrip({
   data,
   currentUserId,
@@ -25,7 +20,7 @@ export function TodayStrip({
   currentUserId: string;
 }) {
   if (data.members.length === 0) return null;
-  // 지난 주를 보고 있으면 이 표에는 오늘이 없습니다. 모두 ‘남았어요’로 보이지 않게 띠를 숨깁니다.
+  // 선택한 주에 오늘이 있을 때만 표시합니다.
   if (!data.members.some((member) => member.days.some((day) => day.date === data.today)))
     return null;
 
@@ -54,44 +49,22 @@ export function TodayStrip({
   const order = { approved: 0, pending: 1, rejected: 2, none: 3 } as const;
   members.sort((left, right) => order[left.state] - order[right.state]);
 
-  const stamped = members.filter((member) => member.state !== "none");
-  const remaining = members.filter((member) => member.state === "none");
-  const me = members.find((member) => member.userId === currentUserId);
-  const meRemaining = me?.state === "none";
-
-  let note: string;
-  if (remaining.length === 0) note = "모두 찍었어요.";
-  else if (meRemaining && remaining.length === 1)
-    note = `${me.displayName}님만 남았어요.`;
-  else if (meRemaining)
-    note = `${me.displayName}님 포함 ${remaining.length}명 남았어요.`;
-  else note = `${remaining.length}명 남았어요.`;
+  const stampedCount = members.filter((member) => member.state !== "none").length;
 
   return (
     <section
-      aria-label="오늘 도장"
+      aria-label="오늘 인증"
       className="mb-6 rounded-surface border border-line bg-surface px-4 py-3 sm:px-5"
     >
-      {/* 이름 칩을 가운데 좁은 칸에 두면 사람이 늘 때마다 네댓 줄로 접힙니다.
-          숫자와 남은 인원을 한 줄에 얹고 칩에는 폭을 다 내줍니다. */}
       <p className="text-[12px] tracking-[0.04em] text-sub">
         오늘 · {longDate(data.today)}
       </p>
-      <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="font-serif text-[26px] leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums">
-          {stamped.length}
-          <span className="ml-1 font-sans text-[15px] font-medium text-sub">
-            / {members.length}명 도장
-          </span>
-        </p>
-        <p
-          className={`text-[13px] ${
-            meRemaining ? "font-medium text-brand" : "text-sub"
-          }`}
-        >
-          {note}
-        </p>
-      </div>
+      <p className="mt-0.5 font-serif text-[26px] leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums">
+        {stampedCount}
+        <span className="font-sans text-[15px] font-medium text-sub">
+          /{members.length}명 인증
+        </span>
+      </p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {members.map((member) => (
           <li

@@ -20,6 +20,7 @@ const compiled = ts.transpileModule(
   const RefreshOverviewButton = () => null;
   const Seal = ({ className }) =>
     React.createElement("svg", { className, "aria-hidden": "true" });
+  const MemberAvatar = () => null;
   const MemberGoalDialog = () => null;
   const RecordRhythm = () => null;
   ${source}
@@ -153,7 +154,6 @@ test("한 줄 소개는 이름 칸에 마우스를 올렸을 때 나오는 카�
 
 test("한 줄 소개가 없으면 소개 카드를 만들지 않는다", () => {
   const html = render();
-  // 머리글의 정렬 안내와 구분하기 위해 멤버 카드 전용 클래스로 확인합니다.
   assert.doesNotMatch(html, /group-hover\/member:block/);
 });
 
@@ -218,18 +218,18 @@ test("주간과 누적이 모두 같으면 한국어 닉네임순으로 놓는�
   assert.deepEqual(memberOrder(html), ["홍예슬", "alpha", "zulu"]);
 });
 
-test("멤버 열 머리글에 정렬 기준을 적고 동점 규칙은 마우스를 올리면 보여준다", () => {
+test("멤버 열 머리글과 표 설명에서 인증 정렬 기준을 안내한다", () => {
   const html = render({ weekStart: "2026-09-07" });
-  assert.match(html, /· 이번 주 승인순</);
+  assert.match(html, /· 이번 주 인증순</);
   assert.match(
     html,
-    /role="tooltip"[^>]*group-hover\/sort:block[^>]*>이번 주 승인이 많은 순서입니다\. 같으면 누적 승인이 많은 순서, 그다음 닉네임순입니다\.</,
+    /<caption[^>]*>멤버별 도장판\. 이번 주 인증순, 누적 인증순, 닉네임순입니다\.<\/caption>/,
   );
 });
 
 test("지난 주를 볼 때는 정렬 기준 표시도 선택한 주로 바뀐다", () => {
   const html = render();
-  assert.match(html, /· 선택한 주 승인순</);
+  assert.match(html, /· 선택한 주 인증순</);
 });
 
 test("날짜 셀 링크는 보고 있는 주를 유지한다", () => {

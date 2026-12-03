@@ -101,7 +101,7 @@ const roleLabels: Record<string, string> = {
 const proofStatusLabels: Record<string, string> = {
   PENDING: "검수 대기",
   AUTO_APPROVED: "자동 인정",
-  MANUAL_REVIEWED: "승인",
+  MANUAL_REVIEWED: "인증 완료",
   API_VERIFIED: "자동 확인",
   REJECTED: "반려",
   CANCELING: "취소 처리 중",
@@ -116,6 +116,7 @@ const proofStatusTones: Record<string, ProofRecord["statusTone"]> = {
   CANCELING: "rejected",
 };
 
+const PROOF_LIST_LIMIT = 50;
 const proofStatusFilters = [
   "all",
   "participating",
@@ -371,7 +372,7 @@ export default async function GroupPage({
 
     const response = await proofRequest
       .order("accepted_at", { ascending: false })
-      .limit(50);
+      .limit(PROOF_LIST_LIMIT);
     proofData = response.data ?? [];
   }
 
@@ -622,22 +623,13 @@ export default async function GroupPage({
 
   return (
     <AppShell
-      context={group.name}
-      actions={
-        <div className="flex items-center gap-3">
-          <Link href="/settings/profile" className="text-[13px] text-sub">
-            프로필
-          </Link>
-          <Link href="/dashboard" className="text-[13px] text-sub">
-            그룹 목록
-          </Link>
-        </div>
-      }
+      user={user}
+      profileName={profileById.get(user.id)?.display_name ?? null}
     >
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-1">
-            <h1>{group.name}</h1>
+            <h1 className="wrap-anywhere">{group.name}</h1>
             {isOwner && (
               <GroupSettingsDialog
                 groupId={group.id}
@@ -654,7 +646,7 @@ export default async function GroupPage({
             )}
           </div>
           <p className="mt-1 text-[15px] text-sub">
-            멤버 {activeMemberIds.length}명 · 내 역할:{" "}
+            멤버 {activeMemberIds.length}명 ·{" "}
             {roleLabels[currentMembership.role] ?? "멤버"}
           </p>
           {/* 누가 들어왔는지 알 길이 없어 끄지 못합니다. 그래서 배너가 아니라
@@ -715,8 +707,7 @@ export default async function GroupPage({
                   {invitation ? "새 초대코드 만들기" : "5자리 초대코드 만들기"}
                 </button>
                 <p className="mt-2 text-[13px] text-sub">
-                  여러 사람이 7일 동안 사용할 수 있습니다. 새로 만들면 이전
-                  코드는 만료됩니다.
+                  유효기간 7일 · 재발급 시 이전 코드 만료
                 </p>
               </form>
             </InvitePopover>
@@ -732,7 +723,6 @@ export default async function GroupPage({
             goalMinutes={currentMembership.goal_minutes ?? null}
             seatStartMinutes={seatToday?.start_minutes ?? null}
             seatFinished={seatToday?.record_minutes !== null && seatToday !== null}
-            canManage={isOwner}
           />
         </div>
       </header>
@@ -832,9 +822,9 @@ export default async function GroupPage({
           </select>
           <select name="proofStatus" aria-label="상태" defaultValue={proofStatus}>
             <option value="all">전체 상태</option>
-            <option value="participating">승인·검수 대기</option>
+            <option value="participating">인증 완료·검수 대기</option>
             <option value="pending">검수 대기</option>
-            <option value="approved">승인</option>
+            <option value="approved">인증 완료</option>
             <option value="rejected">반려</option>
           </select>
           <select name="proofPeriod" aria-label="기간" defaultValue={proofPeriod}>
@@ -854,8 +844,10 @@ export default async function GroupPage({
             </Link>
           )}
           <span className="ml-auto text-[13px] text-sub tabular-nums">
-            {proofDate ? `${proofDate} · ` : "최신순 · "}
-            {records.length}건
+            {proofDate && `${proofDate} · `}
+            {records.length === PROOF_LIST_LIMIT
+              ? `최신 ${PROOF_LIST_LIMIT}건`
+              : `${proofDate ? "" : "최신순 · "}${records.length}건`}
           </span>
         </ProofFilterForm>
 
@@ -875,10 +867,6 @@ export default async function GroupPage({
               : "도장 찍기로 첫 기록을 남겨보세요."
           }
         />
-        <p className="mt-4 text-[12px] text-sub">
-          최근 등록순으로 최대 50개까지 보여줍니다. 기록을 누르면 사진과 검수
-          내용을 확인할 수 있습니다. 하트는 멤버가 남긴 응원입니다.
-        </p>
       </section>
         </div>
 

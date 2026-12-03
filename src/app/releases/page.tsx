@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { AppShell } from "@/components/app-shell";
 import { ReleaseEntry } from "@/components/release-notes";
+import { getOptionalUser } from "@/lib/auth";
 import { GITHUB_RELEASE_URL, RELEASES } from "@/lib/release-notes";
 
 export const metadata: Metadata = {
@@ -15,16 +15,11 @@ export const metadata: Metadata = {
  * 전부를 볼 자리가 따로 필요합니다. 로그인 없이 봅니다 — 들어오기 전에도 이 서비스가
  * 어떻게 굴러왔는지 보여야 합니다.
  */
-export default function Releases() {
+export default async function Releases() {
+  const user = await getOptionalUser();
+
   return (
-    <AppShell
-      context="릴리스 노트"
-      actions={
-        <Link href="/" className="text-[13px] text-sub">
-          첫 화면
-        </Link>
-      }
-    >
+    <AppShell user={user} nextPath="/releases">
       <header className="mb-6">
         <h1>릴리스 노트</h1>
       </header>

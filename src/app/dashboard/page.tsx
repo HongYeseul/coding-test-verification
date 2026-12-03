@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { signOutAction } from "@/app/actions/auth";
 import { createGroupAction, joinByCodeAction } from "@/app/actions/groups";
 import { AppShell } from "@/components/app-shell";
+import { FormDialog } from "@/components/form-dialog";
 import { ReleaseNotes } from "@/components/release-notes";
 import { StatusMessage } from "@/components/status-message";
 import { requireUser } from "@/lib/auth";
@@ -34,7 +34,7 @@ export default async function DashboardPage({
   const [{ data: profile }, { data: membershipData }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, avatar_url")
+      .select("display_name")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -66,26 +66,69 @@ export default async function DashboardPage({
   ).length;
 
   return (
-    <AppShell
-      actions={
-        <div className="flex items-center gap-3">
-          <Link href="/settings/profile" className="text-[13px] text-sub">
-            프로필
-          </Link>
-          <form action={signOutAction}>
-            <button type="submit" className="text-[13px] text-sub">
-              로그아웃
-            </button>
-          </form>
+    <AppShell user={user} profileName={profile?.display_name ?? null}>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1>내 그룹</h1>
+          <p className="mt-1 text-[15px] text-sub">
+            {groups.length}개 참여 중
+            {pendingCount > 0 ? ` · 가입 승인 대기 ${pendingCount}개` : ""}
+          </p>
         </div>
-      }
-    >
-      <header className="mb-6">
-        <h1>{profile?.display_name ?? "멤버"}님의 그룹</h1>
-        <p className="mt-1 text-[15px] text-sub">
-          참여 중인 그룹 {groups.length}개
-          {pendingCount > 0 ? ` · 가입 승인 대기 ${pendingCount}개` : ""}
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <FormDialog title="초대코드로 가입" submitLabel="가입 신청" action={joinByCodeAction}>
+            <div className="grid gap-2">
+              <label htmlFor="invite-code">초대코드</label>
+              <input
+                id="invite-code"
+                name="code"
+                required
+                minLength={5}
+                maxLength={5}
+                autoCapitalize="characters"
+                autoComplete="off"
+                placeholder="5자리 코드"
+                className="font-mono tracking-widest uppercase"
+              />
+            </div>
+          </FormDialog>
+          <FormDialog title="그룹 만들기" submitLabel="그룹 만들기" action={createGroupAction}>
+            <div className="grid gap-2">
+              <label htmlFor="name">그룹 이름</label>
+              <input
+                id="name"
+                name="name"
+                required
+                maxLength={60}
+                placeholder="알고리즘 스터디"
+              />
+            </div>
+            <div className="grid gap-2">
+              <label htmlFor="slug">그룹 주소</label>
+              <input
+                id="slug"
+                name="slug"
+                required
+                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                placeholder="algorithm-study"
+                className="font-mono"
+                aria-describedby="slug-help"
+              />
+              <p id="slug-help" className="text-[13px] text-sub">
+                영문 소문자, 숫자, 하이픈(-)
+              </p>
+            </div>
+            <label className="flex items-start gap-2 text-[15px]">
+              <input type="checkbox" name="isCodingStudy" className="mt-1" />
+              <span>
+                코딩 테스트 스터디
+                <span className="mt-1 block text-[13px] text-sub">
+                  풀이에 문제 링크를 남길 수 있습니다.
+                </span>
+              </span>
+            </label>
+          </FormDialog>
+        </div>
       </header>
 
       <div className="mb-5 empty:mb-0">
@@ -95,7 +138,7 @@ export default async function DashboardPage({
         />
       </div>
 
-      <section aria-label="참여 중인 그룹" className="mb-7">
+      <section aria-label="참여 중인 그룹" className="mb-6">
         {groups.length ? (
           <ul className="rounded-surface border border-line bg-surface">
             {groups.map((group) => {
@@ -111,7 +154,6 @@ export default async function DashboardPage({
                         {group.name}
                       </span>
                       <span className="mt-1 block truncate text-[13px] text-sub">
-                        /{group.slug} ·{" "}
                         {roleLabels[membership?.role ?? "MEMBER"] ?? "멤버"}
                       </span>
                     </span>
@@ -135,87 +177,7 @@ export default async function DashboardPage({
         )}
       </section>
 
-      {/* 두 카드의 내용 길이가 달라 높이를 맞추면 빈칸만 커집니다. */}
-      <section className="grid items-start gap-5 sm:grid-cols-2">
-        <form
-          action={joinByCodeAction}
-          className="grid gap-2 rounded-surface border border-line bg-soft p-5"
-        >
-          <h2>초대코드로 가입</h2>
-          <p className="text-[13px] text-sub">
-            받은 5자리 코드를 넣으면 가입을 신청합니다. 소유자가 승인해야 기록을
-            볼 수 있고, 가입 자동 승인을 켠 그룹은 바로 들어갑니다.
-          </p>
-          <label htmlFor="invite-code" className="mt-2 text-[15px]">
-            초대코드
-          </label>
-          <input
-            id="invite-code"
-            name="code"
-            required
-            minLength={5}
-            maxLength={5}
-            autoCapitalize="characters"
-            autoComplete="off"
-            placeholder="5자리 코드"
-            className="font-mono tracking-widest uppercase"
-          />
-          <button type="submit" className="btn mt-2 justify-self-start">
-            가입 신청
-          </button>
-        </form>
-
-        <form
-          action={createGroupAction}
-          className="grid gap-2 rounded-surface border border-line bg-soft p-5"
-        >
-          <h2>스터디 그룹 만들기</h2>
-          <p className="text-[13px] text-sub">
-            그룹을 만들면 소유자가 되어 초대코드를 만들고 인증을 검수합니다.
-            코딩 테스트, 기상, 운동 등 무엇을 인증할지는 그룹이 정합니다.
-          </p>
-          <label htmlFor="name" className="mt-2 text-[15px]">
-            그룹 이름
-          </label>
-          <input
-            id="name"
-            name="name"
-            required
-            maxLength={60}
-            placeholder="알고리즘 스터디"
-          />
-          <label htmlFor="slug" className="mt-1 text-[15px]">
-            그룹 주소
-          </label>
-          <input
-            id="slug"
-            name="slug"
-            required
-            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            placeholder="algorithm-study"
-            className="font-mono"
-            aria-describedby="slug-help"
-          />
-          <p id="slug-help" className="text-[13px] text-sub">
-            영문 소문자·숫자·하이픈만 씁니다. 그룹 화면 주소가 됩니다.
-          </p>
-          <label className="mt-2 flex items-start gap-2 text-[15px]">
-            <input type="checkbox" name="isCodingStudy" className="mt-1" />
-            <span>
-              코딩 테스트 스터디
-              <span className="mt-1 block text-[13px] text-sub">
-                문제 링크 입력과 ‘우리 그룹이 푼 문제’ 목록을 씁니다. 나중에
-                그룹 설정에서 바꿀 수 있습니다.
-              </span>
-            </span>
-          </label>
-          <button type="submit" className="btn btn-primary mt-2 justify-self-start">
-            그룹 만들기
-          </button>
-        </form>
-      </section>
-
-      <div className="mt-5">
+      <div className="mt-6">
         <ReleaseNotes />
       </div>
     </AppShell>

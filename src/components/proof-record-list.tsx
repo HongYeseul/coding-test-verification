@@ -432,12 +432,6 @@ export function ProofRecordList({
                         승인
                       </button>
                     </div>
-                    <p className="text-[12px] text-sub">
-                      {/* 자동 인정된 기록은 이미 잉크로 찍혀 있어 점선 이야기가 맞지 않습니다. */}
-                      {record.statusTone === "pending"
-                        ? "승인하면 도장판의 점선 도장에 잉크가 채워집니다."
-                        : "자동 인정된 기록입니다. 반려하면 도장판에서 빠집니다."}
-                    </p>
                   </form>
                 ) : record.reviewLabel ? (
                   <div>
@@ -447,10 +441,6 @@ export function ProofRecordList({
                       {record.reviewNote ? ` · ${record.reviewNote}` : ""}
                     </p>
                   </div>
-                ) : record.statusTone === "pending" ? (
-                  <p className="text-[13px] text-sub">
-                    검수를 기다리고 있습니다.
-                  </p>
                 ) : null}
 
                 {record.cancelable && (

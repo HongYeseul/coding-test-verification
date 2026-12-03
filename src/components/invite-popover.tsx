@@ -93,8 +93,8 @@ export function InvitePopover({
         <h2>멤버 초대</h2>
         <p className="mt-1 text-[13px] text-sub">
           {autoApproveJoins
-            ? "링크나 코드를 공유해주세요. 가입 자동 승인이 켜져 있어 신청하면 바로 멤버가 됩니다."
-            : "링크나 코드를 공유해주세요. 가입 신청 후 승인이 필요합니다."}
+            ? "초대받은 사람은 바로 가입할 수 있어요."
+            : "가입 신청 후 소유자 승인이 필요해요."}
         </p>
         {inviteUrl && (
           <div className="mt-4">

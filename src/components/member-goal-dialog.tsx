@@ -103,11 +103,7 @@ export function MemberGoalDialog({
               </span>
             )}
             <p className="text-[13px] text-sub">
-              이 그룹에서만 쓰는 목표입니다. 비워 두면 목표 없이 기록만 남깁니다.
-            </p>
-            <p className="text-[13px] text-sub">
-              목표는 지금의 기준이라, 바꾸면 지난 칸의 표시도 새 목표로 다시
-              셉니다. 이미 남긴 기록은 달라지지 않습니다.
+              비워 두면 목표가 해제됩니다. 목표를 바꾸면 이전 도장에도 새 기준을 적용합니다.
             </p>
           </div>
 

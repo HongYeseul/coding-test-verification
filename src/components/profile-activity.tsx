@@ -107,7 +107,7 @@ export async function ProfileActivity({
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
         <div>
           <h2 id="activity-title">활동 기록</h2>
-          <p className="mt-1 text-sm text-sub">도장 {total.toLocaleString("ko-KR")}건 · 활동 {counts.size}일</p>
+          <p className="mt-1 text-sm text-sub">인증 {total.toLocaleString("ko-KR")}건 · 활동 {counts.size}일</p>
         </div>
         <nav aria-label="활동 연도" className="flex items-center gap-2 text-sm">
           {year > firstYear && <Link href={activityUrl(year - 1)} prefetch={false} aria-label="이전 해" className="btn">‹</Link>}
@@ -126,7 +126,7 @@ export async function ProfileActivity({
             const style = { gridColumn: week, gridRow: weekday };
             const shade = `rounded-[3px] ${stampShade(count)}`;
             if (key > today) return <span key={key} style={style} className="rounded-[3px] bg-soft/35" />;
-            const label = `${month}월 ${day}일, 도장 ${count}건`;
+            const label = `${month}월 ${day}일, 인증 ${count}건`;
             if (!count && key !== selectedDay?.key)
               return <span key={key} style={style} title={label} className={shade} />;
             return <Link key={key} href={activityUrl(year, key)} style={style} prefetch={false}
@@ -143,9 +143,9 @@ export async function ProfileActivity({
 
       {selectedDay && (
         <section id="activity-day" className="mt-4 scroll-mt-4 border-t border-line pt-4">
-          <h3>{selectedDay.month}월 {selectedDay.day}일 · 도장 {selectedDay.count}건</h3>
+          <h3>{selectedDay.month}월 {selectedDay.day}일 · 인증 {selectedDay.count}건</h3>
           {details?.error && <p className="mt-2 text-sm text-sub">이날의 기록을 불러오지 못했습니다.</p>}
-          {selectedDay.count === 0 && <p className="mt-2 text-sm text-sub">이날은 도장이 없습니다.</p>}
+          {selectedDay.count === 0 && <p className="mt-2 text-sm text-sub">이날은 기록이 없습니다.</p>}
           {stamps.length > 0 && <ul className="mt-1 divide-y divide-line">
             {stamps.map((stamp) => {
               const label = KINDS[stamp.kind];

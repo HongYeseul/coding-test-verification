@@ -38,6 +38,16 @@ export type Release = {
 /** 최신이 위로 옵니다. 새 배포를 낼 때 맨 앞에 더합니다. */
 export const RELEASES: Release[] = [
   {
+    surface: "WEB",
+    date: "2026-12-03",
+    summary: "웹 화면을 정리하고 오른쪽 프로필 메뉴를 추가했습니다.",
+    highlights: [
+      "프로필 메뉴에서 내 프로필, 내 그룹, 로그아웃 이용",
+      "그룹 가입·생성 및 프로필 편집을 대화상자에서 진행",
+      "도장판 집계 문구를 인증으로 통일",
+    ],
+  },
+  {
     surface: "EXTENSION",
     date: "2026-12-03",
     summary: "정답 도장을 내 프로필과 코딩 스터디에 자동으로 남깁니다.",

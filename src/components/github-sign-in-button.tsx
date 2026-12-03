@@ -49,17 +49,17 @@ export function GithubSignInButton({
   };
 
   return (
-    <div>
+    <div className="relative">
       <button
         type="button"
         disabled={!configured || loading}
         onClick={signIn}
-        className="btn btn-primary min-h-12 w-full"
+        className="btn btn-primary text-[13px]"
       >
         {loading ? "GitHub로 이동하는 중…" : "GitHub로 계속하기"}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-[15px] text-danger">
+        <p role="alert" className="absolute top-full right-0 z-20 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-control border border-line bg-surface px-3 py-2 text-[13px] text-danger">
           {error}
         </p>
       )}

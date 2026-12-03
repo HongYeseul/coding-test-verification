@@ -7,6 +7,7 @@ import {
   type OverviewMember,
 } from "@/lib/group-overview";
 import { LinkPendingDot } from "@/components/link-pending-dot";
+import { MemberAvatar } from "@/components/member-avatar";
 import { MemberGoalDialog } from "@/components/member-goal-dialog";
 import { RecordRhythm } from "@/components/record-rhythm";
 import { SeatChart } from "@/components/seat-chart";
@@ -40,10 +41,6 @@ function dayOfMonth(value: string) {
   return Number(value.split("-")[2]);
 }
 
-function initials(name: string) {
-  return name.trim().slice(0, 2).toUpperCase();
-}
-
 /** 기록 종류를 쓰면 도장 아래에 한 줄이 더 붙어 칸이 높아집니다. */
 function rowHeight(recordKind: RecordKind) {
   return recordKind === "NONE" ? "h-[58px]" : "h-[76px]";
@@ -72,8 +69,8 @@ function Stat({
 }
 
 /**
- * 멤버를 보여줄 순서로 놓습니다. 이번 주 승인이 많은 순서이고,
- * 같으면 누적 승인이 많은 순서, 그다음 닉네임순입니다.
+ * 멤버를 보여줄 순서로 놓습니다. 이번 주 인증이 많은 순서이고,
+ * 같으면 누적 인증이 많은 순서, 그다음 닉네임순입니다.
  * 닉네임까지 같을 때 순서가 흔들리지 않도록 userId로 마지막을 고정합니다.
  */
 function sortedMembers(members: OverviewMember[]) {
@@ -106,12 +103,10 @@ function MemberCell({
       className={`relative ${rowHeight(recordKind)} border-t border-line text-left text-[15px]`}
     >
       <span className="group/member flex items-center gap-1 font-medium sm:gap-2">
-        <span
-          aria-hidden="true"
-          className="hidden size-8 shrink-0 place-items-center rounded-full bg-soft text-[12px] text-sub sm:grid"
-        >
-          {initials(member.displayName)}
-        </span>
+        <MemberAvatar
+          name={member.displayName}
+          className="hidden size-8 bg-soft text-[12px] text-sub sm:grid"
+        />
         <span className="min-w-0">
           <span className="block truncate text-[12px] sm:text-[15px]">
             {member.displayName}
@@ -224,11 +219,11 @@ export function GroupOverview({
             {weekLabel} 도장판
           </h2>
           <div className="flex items-center gap-6 sm:gap-8">
-            <Stat label="오늘 도장" tone="text-brand">
+            <Stat label="오늘 인증" tone="text-brand">
               {todayParticipants}
               <span className="text-[17px] font-[550]">/{data.members.length}</span>
             </Stat>
-            <Stat label={`${weekLabel} 승인`}>{weekApproved}</Stat>
+            <Stat label={`${weekLabel} 인증`}>{weekApproved}</Stat>
             <Stat label="검수 대기" tone={groupPending ? "text-warn" : undefined}>
               {groupPending}
             </Stat>
@@ -272,27 +267,15 @@ export function GroupOverview({
           <div className="px-2 pt-2 sm:px-5">
             <table className="w-full table-fixed border-collapse">
               <caption className="sr-only">
-                멤버별 도장판. 승인 열은 선택한 주의 승인 건수입니다. 멤버는
-                {weekLabel} 승인이 많은 순서로 놓고, 같으면 누적 승인이 많은 순서,
-                그다음 닉네임순입니다.
+                멤버별 도장판. {weekLabel} 인증순, 누적 인증순, 닉네임순입니다.
               </caption>
               <thead>
                 <tr>
                   <th
                     scope="col"
-                    className="relative w-[36%] py-2 text-left text-[12px] font-medium text-sub sm:w-[38%]"
+                    className="w-[36%] py-2 text-left text-[12px] font-medium text-sub sm:w-[38%]"
                   >
-                    <span className="group/sort inline-flex items-center gap-1">
-                      멤버
-                      <span className="font-normal">· {weekLabel} 승인순</span>
-                      <span
-                        role="tooltip"
-                        className="pointer-events-none absolute top-full left-0 z-20 hidden w-max max-w-[260px] rounded-control border border-line bg-surface px-3 py-2 text-[12px] leading-[1.6] font-normal text-sub group-hover/sort:block"
-                      >
-                        {weekLabel} 승인이 많은 순서입니다. 같으면 누적 승인이 많은
-                        순서, 그다음 닉네임순입니다.
-                      </span>
-                    </span>
+                    멤버 <span className="font-normal">· {weekLabel} 인증순</span>
                   </th>
                   {data.days.map((date, index) => {
                     const isToday = date === data.today;
@@ -316,7 +299,7 @@ export function GroupOverview({
                     scope="col"
                     className="w-[9%] py-2 text-center text-[12px] font-medium text-sub sm:w-[10%]"
                   >
-                    승인
+                    인증
                   </th>
                 </tr>
               </thead>
@@ -338,10 +321,10 @@ export function GroupOverview({
                       const total = approved + waiting + rejected;
                       const isFuture = date > data.today;
                       const isToday = date === data.today;
-                      // 승인은 잉크 도장, 검수 대기는 점선 도장, 반려는 네모 테두리입니다.
+                      // 인증은 잉크 도장, 검수 대기는 점선 도장, 반려는 네모 테두리입니다.
                       // 셋 다 형태가 달라 색을 구분 못 해도 갈립니다.
                       const stamped = waiting === 0 && approved > 0;
-                      const description = `${member.displayName} ${shortDate(date)} 승인 ${approved}건, 검수 대기 ${waiting}건, 반려 ${rejected}건`;
+                      const description = `${member.displayName} ${shortDate(date)} 인증 ${approved}건, 검수 대기 ${waiting}건, 반려 ${rejected}건`;
                       const minutes =
                         recordKind === "NONE" ? null : (day?.recordMinutes ?? null);
                       const goal =
@@ -461,7 +444,7 @@ export function GroupOverview({
           <span className="flex flex-wrap gap-3">
             {/* 판에 찍히는 것과 같은 도장을 그대로 보여줍니다. */}
             <span className="flex items-center gap-1">
-              <Seal className="size-4" /> 승인
+              <Seal className="size-4" /> 인증
             </span>
             <span className="flex items-center gap-1">
               <Seal ghost className="size-4" /> 검수 대기
@@ -469,12 +452,10 @@ export function GroupOverview({
             <span>× 반려</span>
             <span>· 미등록</span>
             {recordKind === "CLOCK" && (
-              <span>칸 아래 시각은 도장을 찍은 시각입니다</span>
+              <span>도장 찍은 시각</span>
             )}
             {recordKind === "DURATION" && (
-              <span>
-                칸 아래 시간은 착석부터 퇴근까지이고, ‘13:00~’은 아직 퇴근 전입니다
-              </span>
+              <span>착석 시간 · 종료 시각이 없으면 착석 중</span>
             )}
           </span>
           <span>한국시간 · 등록일 기준</span>
