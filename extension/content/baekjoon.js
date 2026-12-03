@@ -5,6 +5,7 @@
 
   const PROBLEM_KEY = "dojang.baekjoon.problem";
   const PENDING_KEY = "dojang.baekjoon.pending";
+  const SUBMIT_TIMEOUT = 2 * 60_000;
   const MAX_WAIT = 20 * 60_000;
 
   const read = (key) => JSON.parse(sessionStorage.getItem(key));
@@ -37,15 +38,16 @@
     const form = document.getElementById("submit_form");
     if (!form || form.action !== location.origin + location.pathname || form.method !== "post") return;
 
-    let clicked = false;
+    let clickedAt = null;
     form.addEventListener("click", (event) => {
       if (!event.isTrusted || !event.target.closest("#submit_button")) return;
-      clicked = true;
-      setTimeout(() => { clicked = false; }, 0);
+      // 백준은 제출 버튼을 누른 뒤 보안 확인을 마치고 양식을 전송할 수 있습니다.
+      clickedAt = Date.now();
     }, true);
     form.addEventListener("formdata", (event) => {
-      if (!clicked) return;
-      clicked = false;
+      const click = clickedAt;
+      clickedAt = null;
+      if (click === null || Date.now() - click > SUBMIT_TIMEOUT) return;
       const code = event.formData.get("source");
       const language = text(form.querySelector("#language option:checked"));
       const user = profile();

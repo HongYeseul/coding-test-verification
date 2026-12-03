@@ -8,6 +8,7 @@
   --line: light-dark(#e3dfd5, #2f3238);
   --brand: light-dark(#1d5091, #8fc0f2);
   --brand-soft: light-dark(#e6edf7, #1b2e47);
+  --brand-line: light-dark(#ccdced, #334d6d);
   --primary: light-dark(#1a4784, #9ac6f5);
   --primary-ink: light-dark(#ffffff, #0f2038);
   /* 웹앱과 같은 모서리 규칙입니다. */
@@ -37,6 +38,36 @@ header {
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+
+.installed-version {
+  margin-inline-start: auto;
+  color: var(--sub);
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+
+.update-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px 8px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-control);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.update-strip span {
+  font-size: 12px;
+}
+
+.update-strip:hover span {
+  text-decoration: underline;
 }
 
 /* 도장이 들어갈 자리입니다. 도형은 seal.js가 그리고 여기서는 잉크색만 정합니다. */
@@ -89,12 +120,35 @@ button:disabled {
 }
 
 .ghost {
-  margin-top: 8px;
+  width: auto;
+  min-height: 0;
+  padding: 0;
   border: 0;
   background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.popup-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   color: var(--sub);
   font-size: 13px;
-  min-height: 0;
+}
+
+#release-notes {
+  margin-inline-start: auto;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+#release-notes:hover {
+  text-decoration: underline;
 }
 
 .hint {
@@ -103,23 +157,35 @@ button:disabled {
   font-size: 13px;
 }
 
-#repo-link {
-  display: block;
-  margin-bottom: 12px;
-  overflow-wrap: anywhere;
-  color: var(--brand);
-  font-size: 13px;
+.repo-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
-[hidden],
-#repo-link[hidden] {
+.repo-header label {
+  margin-bottom: 0;
+}
+
+#repo-link {
+  color: var(--brand);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+#repo-link:hover {
+  text-decoration: underline;
+}
+
+[hidden] {
   display: none;
 }
 
 #status {
   margin: 12px 0 0;
   font-size: 13px;
-  min-height: 1.6em;
 }
 
 #status.error {

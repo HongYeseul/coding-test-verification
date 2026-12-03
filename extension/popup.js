@@ -1,6 +1,9 @@
+import { availableUpdate, RELEASES_URL } from "./updates.js";
+
 const view = Object.fromEntries(
   ["connect", "settings", "repo", "repo-link", "create", "repo-name", "create-button", "signout", "status",
-    "destination", "proof-settings", "proof-group", "proof-status"]
+    "destination", "proof-settings", "proof-group", "proof-status", "installed-version",
+    "update-release", "update-version", "release-notes"]
     .map((id) => [id, document.getElementById(id)]),
 );
 const NEW_REPO = "new";
@@ -9,9 +12,19 @@ let proofRevision = 0;
 let proofGroupId = null;
 
 document.getElementById("seal").append(window.dojangSeal({ size: 26 }));
+const installedVersion = chrome.runtime.getManifest().version;
+view["installed-version"].textContent = `v${installedVersion}`;
+view["release-notes"].href = RELEASES_URL;
+void availableUpdate(installedVersion).then((release) => {
+  if (!release) return;
+  view["update-version"].textContent = `v${release.version} 업데이트 가능`;
+  view["update-release"].href = release.url;
+  view["update-release"].hidden = false;
+});
 
 function say(message, bad = false) {
   view.status.textContent = message;
+  view.status.hidden = !message;
   view.status.classList.toggle("error", bad);
 }
 
@@ -72,10 +85,7 @@ async function render() {
   }
   if (proofGroupId) void showProofGroups();
   view["repo-link"].hidden = !state.repo;
-  if (state.repo) {
-    view["repo-link"].href = state.url;
-    view["repo-link"].textContent = state.repo;
-  }
+  if (state.repo) view["repo-link"].href = state.url;
   view.repo.disabled = true;
   const result = await request({ type: "list-repos" });
   if (current !== revision) return;
@@ -92,7 +102,7 @@ async function render() {
   );
   view.repo.value = state.repo ?? "";
   view.repo.disabled = false;
-  say(state.repo ? "정답 제출 시 이 저장소에 자동으로 올립니다." : "풀이를 올릴 저장소를 선택해주세요.");
+  say(state.repo ? "" : "풀이를 올릴 저장소를 선택해주세요.");
 }
 
 view.connect.addEventListener("click", async () => {
