@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { updateProfileAction } from "@/app/actions/profile";
 import { AppShell } from "@/components/app-shell";
+import { ProfileActivity } from "@/components/profile-activity";
 import { StatusMessage } from "@/components/status-message";
 import { requireUser } from "@/lib/auth";
 import { firstQueryValue } from "@/lib/form";
@@ -51,6 +52,10 @@ export default async function ProfileSettingsPage({
           error={firstQueryValue(query.error)}
           message={firstQueryValue(query.message)}
         />
+      </div>
+
+      <div className="mb-5">
+        <ProfileActivity supabase={supabase} userId={user.id} query={query} />
       </div>
 
       <form

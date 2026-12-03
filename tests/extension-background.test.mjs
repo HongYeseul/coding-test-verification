@@ -28,11 +28,10 @@ function worker() {
     createAndChooseRepo: async () => {},
     githubState: async () => ({}),
     repoNames: async () => ({}),
-    proofGroup: async () => "selected-group",
-    proofGroups: async () => ({ groups: [] }),
-    chooseProofGroup: async () => ({}),
-    submitProof: async ({ groupId }) => ({ groupId }),
-    clearProofGroup: async () => {},
+    proofState: async () => ({ destination: "proof", proofUserId: "owner" }),
+    chooseDestination: async ({ destination }) => ({ destination }),
+    connectProof: async () => ({ proofUserId: "owner" }),
+    submitProof: async ({ recordKey }) => ({ recordKey, groupCount: 2 }),
     readable: (error) => error.message,
   });
   runInContext(source, context);
@@ -55,12 +54,15 @@ test("동시에 받은 풀이를 순서대로 올리고 한 건이 실패해도 
   assert.equal(replies[1].repo, "user/algo");
 });
 
-test("저장된 스터디는 상태에 포함하고 도장 기록은 새 메시지로만 처리한다", async () => {
+test("도장 찍기에는 스터디를 고르거나 저장소에 올리는 단계가 없다", async () => {
   const background = worker();
   assert.equal(background.send({ type: "submit-code", solutionCode: "x" }), false);
   const state = await new Promise((resolve) => background.send({ type: "github-state" }, resolve));
-  assert.equal(state.proofGroupId, "selected-group");
-  const proof = await new Promise((resolve) => background.send({ type: "submit-proof", groupId: "selected-group" }, resolve));
-  assert.equal(proof.groupId, "selected-group");
+  assert.equal(background.send({ type: "choose-proof-group", groupId: "group" }), false);
+  assert.equal(state.destination, "proof");
+  assert.equal(state.proofUserId, "owner");
+  const proof = await new Promise((resolve) => background.send({ type: "submit-proof", recordKey: "record" }, resolve));
+  assert.equal(proof.recordKey, "record");
+  assert.equal(proof.groupCount, 2);
   assert.deepEqual(background.started, []);
 });

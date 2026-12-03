@@ -5,6 +5,7 @@ import ts from "typescript";
 import { githubHandle } from "../src/lib/profile.ts";
 import { isRecordKind } from "../src/lib/record-goal.ts";
 import { isActivityKind } from "../src/lib/group-activity.ts";
+import { studyToday } from "../src/lib/study-day.ts";
 
 async function renderGroup(
   t,
@@ -113,6 +114,7 @@ async function renderGroup(
     githubHandle,
     isRecordKind,
     isActivityKind,
+    studyToday,
     requireUser: async () => ({ supabase, user: { id: "user" } }),
     redirect(path) {
       throw Error(`redirect:${path}`);
@@ -130,7 +132,7 @@ async function renderGroup(
   ).replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, "");
   const compiled = ts.transpileModule(
     `
-    const { requireUser, redirect, notFound, githubHandle, isRecordKind, isActivityKind } = globalThis.__groupPageImports;
+    const { requireUser, redirect, notFound, githubHandle, isRecordKind, isActivityKind, studyToday } = globalThis.__groupPageImports;
     const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
     const Link='a', ProofForm='form', StatusMessage='div', GroupOverview='section', TodayStrip='div', GroupActivity='div', InvitePopover='div', GroupProblems='section', GroupSettingsDialog='div', DiscordMark='svg', AppShell='main', ProofRecordList='div', ProofFilterForm='form';
     const problemLink=(value)=>value ? { url: value, platform: '플랫폼' } : null;

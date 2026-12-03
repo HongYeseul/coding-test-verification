@@ -40,6 +40,26 @@ export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
     date: "2026-12-03",
+    summary: "정답 도장을 내 프로필과 코딩 스터디에 자동으로 남깁니다.",
+    highlights: [
+      "스터디 선택 없이 코딩 도장 자동 반영",
+      "GitHub 저장소 없이 도장만 찍기 지원",
+    ],
+  },
+  {
+    surface: "WEB",
+    date: "2026-12-03",
+    summary: "프로필에서 지금까지 찍은 도장을 확인할 수 있습니다.",
+    highlights: [
+      "과거 인증을 포함한 프로필 활동 잔디",
+      "날짜별 활동 기록과 풀이 코드 보기",
+      "새 스터디에 자동 인정 기본 적용",
+    ],
+  },
+  {
+    surface: "EXTENSION",
+    version: "0.3.2",
+    date: "2026-12-03",
     summary: "백준 제출 감지를 고치고 팝업에 버전 정보를 추가했습니다.",
     highlights: [
       "백준 정답 제출 누락 수정",

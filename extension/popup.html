@@ -15,29 +15,28 @@
       <strong id="update-version"></strong>
       <span>받으러 가기 ↗</span>
     </a>
-    <button id="connect" class="primary" hidden>GitHub로 로그인</button>
     <section id="settings" hidden>
-      <div class="repo-header">
-        <label for="repo">공개 저장소</label>
-        <a id="repo-link" target="_blank" rel="noopener" hidden>저장소 열기 ↗</a>
-      </div>
-      <select id="repo" disabled></select>
-      <div id="create" hidden>
-        <label for="repo-name">새 저장소 이름</label>
-        <input id="repo-name" maxlength="100" placeholder="예: algorithms" />
-        <button id="create-button" type="button">공개 저장소로 만들기</button>
-      </div>
       <label for="destination">정답 제출 시</label>
       <select id="destination">
         <option value="github">GitHub 커밋만</option>
+        <option value="proof">도장만 찍기</option>
         <option value="both">GitHub 커밋 + 도장 찍기</option>
       </select>
-      <div id="proof-settings" hidden>
-        <label for="proof-group">도장을 찍을 스터디</label>
-        <select id="proof-group" disabled></select>
-        <p class="hint">풀이 코드와 문제 정보를 선택한 스터디에 보냅니다.</p>
-        <p id="proof-status" class="hint" role="status" hidden></p>
+      <button id="connect" class="primary" hidden>GitHub로 로그인</button>
+      <div id="repo-settings" hidden>
+        <div class="repo-header">
+          <label for="repo">공개 저장소</label>
+          <a id="repo-link" target="_blank" rel="noopener" hidden>저장소 열기 ↗</a>
+        </div>
+        <select id="repo" disabled></select>
+        <div id="create" hidden>
+          <label for="repo-name">새 저장소 이름</label>
+          <input id="repo-name" maxlength="100" placeholder="예: algorithms" />
+          <button id="create-button" type="button">공개 저장소로 만들기</button>
+        </div>
       </div>
+      <a id="profile-link" target="_blank" rel="noopener" hidden>내 도장 기록 ↗</a>
+      <a id="profile-link" class="profile-link" target="_blank" rel="noopener" hidden>내 활동 기록 ↗</a>
     </section>
     <p id="status" role="status" aria-live="polite" hidden></p>
     <footer class="popup-footer">

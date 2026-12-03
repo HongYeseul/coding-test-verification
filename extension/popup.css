@@ -151,10 +151,15 @@ button:disabled {
   text-decoration: underline;
 }
 
-.hint {
-  margin: 0 0 12px;
-  color: var(--sub);
+.profile-link {
+  display: inline-block;
+  color: var(--brand);
   font-size: 13px;
+  text-decoration: none;
+}
+
+.profile-link:hover {
+  text-decoration: underline;
 }
 
 .repo-header {

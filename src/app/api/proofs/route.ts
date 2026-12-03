@@ -1,6 +1,7 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-import { createProofRecord } from "@/lib/proof-record";
+import { problemLink, PROBLEM_URL_ERROR } from "@/lib/proof-input";
+import { createProofRecord, MAX_SOLUTION_CODE_LENGTH, UUID_PATTERN } from "@/lib/proof-record";
 import {
   getSupabaseConfig,
   isSupabaseConfigured,
@@ -65,11 +66,33 @@ export async function POST(request: Request) {
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return json({ error: "요청 형식을 확인해주세요." }, 400);
+    body = parsed as Record<string, unknown>;
   } catch {
     return json({ error: "요청 형식을 확인해주세요." }, 400);
   }
   const text = (value: unknown) => (typeof value === "string" ? value : "");
+  if (body.destination === "profile") {
+    const key = text(body.recordKey).trim();
+    const title = text(body.title).trim();
+    const code = text(body.solutionCode).trim();
+    const link = problemLink(text(body.problemUrl));
+    if (!link) return json({ error: PROBLEM_URL_ERROR }, 400);
+    if (!UUID_PATTERN.test(key) || !title || title.length > 160 || !code || code.length > MAX_SOLUTION_CODE_LENGTH)
+      return json({ error: "문제와 풀이 코드를 확인해주세요." }, 400);
+    const result = await supabase.rpc("create_coding_profile_stamp", {
+      target_key: key,
+      target_title: title,
+      target_url: link.url,
+      target_code: code,
+    });
+    if (result.error) return json({ error: "도장을 찍지 못했습니다. 다시 시도해주세요." }, 500);
+    return json(result.data, 201);
+  }
+
+  // 이전 확장은 선택한 그룹으로 보내는 기존 요청 형식을 사용합니다.
   // 확장은 기록값을 숫자로도 문자열로도 보낼 수 있습니다. 없으면 null입니다.
   const minutes = (value: unknown) => {
     const parsed =

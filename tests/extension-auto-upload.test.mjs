@@ -120,20 +120,37 @@ test("도장도 선택하면 커밋 뒤에 풀이만 보내고 도장 재시도�
   const tab = page((message) => {
     if (message.type === "push-code") return { repo: "user/algo", url: "https://github.com/user/algo" };
     if (++stampCount === 1) return { error: "응답 유실" };
-    return { autoApproved: true, url: "https://coding-test-verification.vercel.app" };
-  }, { connected: true, repo: "user/algo", proofGroupId: "group" });
-  tab.card({ ...solution, recordKey: "record" });
+    return { groupCount: 2, pendingCount: 1, url: "https://coding-test-verification.vercel.app/settings/profile#activity" };
+  }, { connected: true, repo: "user/algo", destination: "both", proofUserId: "owner" });
+  let completed = 0;
+  tab.card({ ...solution, recordKey: "record", onStamped: () => { completed += 1; } });
   await flush();
+  assert.equal(completed, 0);
   const retry = tab.body.walk().find((node) => node.textContent === "도장 다시 찍기");
   assert.ok(retry);
   await retry.listeners.click();
   await flush();
   const writes = tab.calls.filter(({ type }) => ["push-code", "submit-proof"].includes(type));
   assert.deepEqual(writes.map(({ type }) => type), ["push-code", "submit-proof", "submit-proof"]);
-  assert.equal(writes[1].groupId, "group");
+  assert.equal(writes[1].groupId, undefined);
+  assert.equal(writes[1].expectedUserId, "owner");
   assert.equal(writes[1].recordKey, "record");
   assert.equal(writes[1].code, solution.code);
   assert.equal(writes[1].statement, undefined);
   assert.deepEqual(writes[1], writes[2]);
+  assert.equal(completed, 1);
   assert.equal(tab.body.querySelector(".dojang-heading").textContent, "저장소에 올리고 도장을 찍었습니다");
+  assert.ok(tab.body.walk().some((node) => node.textContent === "스터디 2곳에 반영 · 검수 대기 1곳"));
+});
+
+test("도장만 찍으면 저장소 없이 내 활동에 자동으로 기록한다", async () => {
+  const tab = page(() => ({ groupCount: 0, pendingCount: 0, url: "https://example.com/settings/profile#activity" }),
+    { connected: false, repo: null, destination: "proof", proofUserId: "owner" });
+  tab.card({ ...solution, recordKey: "record" });
+  await flush();
+  assert.deepEqual(tab.calls.map(({ type }) => type), ["github-state", "submit-proof"]);
+  assert.equal(tab.calls[1].expectedUserId, "owner");
+  assert.equal(tab.calls[1].groupId, undefined);
+  assert.ok(tab.body.walk().some((node) => node.textContent === "내 활동에 기록"));
+  assert.equal(tab.body.querySelector(".dojang-heading").textContent, "도장을 찍었습니다");
 });
