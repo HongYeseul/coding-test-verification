@@ -54,7 +54,7 @@
 ## 심사 요청 전 확인
 
 - 스토어 검색에 노출하려면 **공개**, 링크 받은 사람에게 먼저 공유하려면 **미등록**을 선택합니다. 두 방식 모두 심사를 받습니다. [배포 범위 설정](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution#set-the-visibility)
-- 스토어 ID로 GitHub 로그인과 로그아웃을 확인합니다. 자동 기록이 꺼졌을 때는 기록이 생기지 않는지, 켠 뒤에는 세 가지 모드에서 선택한 곳에 기록이 남는지 확인합니다. 결과 카드의 저장소와 내 활동 링크도 열어 봅니다.
+- 스토어 ID로 GitHub 로그인과 로그아웃을 확인합니다. 자동 기록을 끄면 기록이 생기지 않는지 확인합니다. 모드를 바꿀 때마다 다시 켜고 선택한 곳에 기록이 남는지 확인합니다. 결과 카드의 저장소와 내 활동 링크도 열어 봅니다.
 - 심사 담당자가 같은 흐름을 따라갈 수 있도록 **Test instructions**에 테스트 경로와 필요한 계정 조건을 적습니다. 별도 테스트 계정이 필요하면 테스트 전용으로 준비합니다. [Chrome 심사 안내](https://developer.chrome.com/docs/webstore/cws-dashboard-test-instructions)
 - 백준허브 1.9.3은 2026년 12월 2일에 Chrome 웹 스토어에서 업데이트됐고, 공개 코드에는 백준의 문제 설명·입력·출력을 README에 넣는 동작이 있습니다. 도장도 스토어에 제출할 때 비슷한 기능을 설명하는 사례로 참고할 수 있습니다. [백준허브 스토어 페이지](https://chromewebstore.google.com/detail/ccammcjdkpgjmcpijpahlehmapgmphmk?hl=ko) · [백준허브 README 생성 코드](https://github.com/BaekjoonHub/BaekjoonHub/blob/master/scripts/baekjoon/parsing.js#L114-L135)
 - 본문 재게시 범위는 플랫폼별로 확인합니다. 백준의 개정 약관 제11조는 문제의 외부 복제·재배포에 권리자 허락이나 법령상 근거를 요구합니다. 허용 범위가 확인되기 전에는 문제 제목·원문 링크·사용자 풀이만 올리는 방안을 검토합니다. [백준 이용약관](https://acmicpc.net/terms) · [현재 본문 게시 조건](../extension/README.md#본문-게시-조건) · [Chrome 지식재산권 정책](https://developer.chrome.com/docs/webstore/program-policies/policies#impersonation-intellectual-property)
@@ -63,5 +63,5 @@
 
 1. Open the Dojang extension popup. Under **정답 제출 시**, select **도장만 찍기** (record a stamp) and sign in with GitHub. Read the data disclosure and check **자동 기록 켜기** (enable automatic recording). No repository is needed in this mode.
 2. On a supported coding platform, open a practice problem and submit your own solution using the site's usual submission button. When the site accepts the solution, Dojang shows a result card. Open the link on that card to see the record under **내 활동** (My activity).
-3. To test GitHub upload, select **GitHub 커밋만**, connect GitHub, and select a public repository you own. Submit an accepted solution and use the result card to open the committed files.
-4. To test both actions together, select **GitHub 커밋 + 도장 찍기** and repeat with a new accepted submission. The card shows the repository result and the stamp result.
+3. To test GitHub upload, select **GitHub 커밋만**, connect GitHub, and select a public repository you own. Enable automatic recording again, submit an accepted solution, and open the committed files from the result card.
+4. To test both actions together, select **GitHub 커밋 + 도장 찍기**, enable automatic recording again, and submit a new accepted solution. The card shows both results.

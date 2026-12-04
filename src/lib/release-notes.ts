@@ -40,6 +40,13 @@ export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
     date: "2026-12-04",
+    summary: "풀이가 어디에 남는지 확인하고 자동 기록을 켤 수 있습니다.",
+    highlights: ["백준 서브태스크 100점 결과도 정답으로 기록"],
+  },
+  {
+    surface: "EXTENSION",
+    version: "0.4.1",
+    date: "2026-12-04",
     summary: "GitHub 커밋과 도장 찍기를 동시에 시작해, 둘 다 끝날 때까지 기다리는 시간을 줄였습니다.",
     highlights: ["둘 중 하나가 실패하면 그 작업만 다시 할 수 있습니다."],
   },
