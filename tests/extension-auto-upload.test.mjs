@@ -35,7 +35,7 @@ class Node {
   walk() { return this.children.flatMap((node) => [node, ...node.walk()]); }
 }
 
-function page(handler = () => ({ repo: "user/algo", url: "https://github.com/user/algo" }), state = { connected: true, repo: "user/algo", url: "https://github.com/user/algo" }) {
+function page(handler = () => ({ repo: "user/algo", url: "https://github.com/user/algo" }), target = { ...githubResult, destination: "github", githubLogin: "user" }) {
   const calls = [];
   const body = new Node("body");
   const window = {
@@ -47,20 +47,13 @@ function page(handler = () => ({ repo: "user/algo", url: "https://github.com/use
     document: { body, createElement: (tag) => new Node(tag), querySelector: (selector) => body.querySelector(selector) },
     chrome: { runtime: { id: "extension", sendMessage: async (message) => {
       calls.push(message);
-      if (message.type === "github-state") return state;
       return handler(message);
     } } },
-    Option: function Option(text, value) {
-      const node = new Node("option");
-      node.textContent = text;
-      node.value = value;
-      return node;
-    },
     crypto: { randomUUID: () => "world" },
     clearTimeout: () => {},
   });
   runInContext(source, context);
-  return { calls, body, window, card: (input = solution) => window.dojangCard(input) };
+  return { calls, body, window, card: (input = solution) => window.dojangCard({ target, ...input }) };
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -69,8 +62,8 @@ test("클릭 없이 GitHub에만 보내고 성공 후 완료를 표시한다", a
   const tab = page();
   tab.card({ ...solution, onStamped: () => { done += 1; } });
   await flush();
-  assert.deepEqual(tab.calls.map((message) => message.type), ["github-state", "push-code"]);
-  assert.deepEqual(JSON.parse(JSON.stringify(tab.calls[1].statement)), solution.statement);
+  assert.deepEqual(tab.calls.map((message) => message.type), ["push-code"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(tab.calls[0].statement)), solution.statement);
   assert.equal(done, 1);
   assert.equal(tab.body.querySelector(".dojang-heading").textContent, "저장소에 올렸습니다");
 });
@@ -97,20 +90,18 @@ test("실패하면 완료 처리하지 않고 다시 올리기로 재시도한�
   assert.equal(done, 0);
   const retry = tab.body.walk().find((node) => node.textContent === "다시 올리기");
   assert.ok(retry);
-  retry.listeners.click();
+  retry.listeners.click({ isTrusted: true });
   await flush();
   assert.equal(done, 1);
   assert.equal(attempts, 2);
 });
 
-test("로그인 또는 저장소 선택 전에는 자동 창을 열거나 업로드하지 않는다", async () => {
-  for (const state of [{ connected: false, repo: null }, { connected: true, repo: null }]) {
-    const tab = page(undefined, state);
-    tab.card();
-    await flush();
-    assert.deepEqual(tab.calls.map((message) => message.type), ["github-state"]);
-    assert.ok(tab.body.walk().some((node) => node.textContent === (state.connected ? "저장소 고르기" : "GitHub로 로그인")));
-  }
+test("제출 때 기록할 대상이 정해지지 않았으면 요청과 결과 카드를 만들지 않는다", async () => {
+  const tab = page(undefined, null);
+  tab.card();
+  await flush();
+  assert.deepEqual(tab.calls, []);
+  assert.equal(tab.body.querySelector(".dojang-heading"), null);
 });
 
 test("서로 다른 정답이 연달아 오면 두 풀이 모두 올린다", async () => {
@@ -164,13 +155,13 @@ test("도장만 실패하면 같은 기록 키로 도장만 다시 찍는다", a
   assert.equal(completed, 0);
   const retry = tab.body.walk().find((node) => node.textContent === "도장 다시 찍기");
   assert.ok(retry);
-  await retry.listeners.click();
+  await retry.listeners.click({ isTrusted: true });
   await flush();
   const stamps = tab.calls.filter(({ type }) => type === "submit-proof");
   assert.equal(tab.calls.filter(({ type }) => type === "push-code").length, 1);
   assert.equal(stamps.length, 2);
   assert.equal(stamps[0].groupId, undefined);
-  assert.equal(stamps[0].expectedUserId, "owner");
+  assert.equal(stamps[0].target.proofUserId, "owner");
   assert.equal(stamps[0].recordKey, "record");
   assert.equal(stamps[0].code, solution.code);
   assert.equal(stamps[0].statement, undefined);
@@ -194,48 +185,31 @@ test("커밋만 실패하면 완료된 도장을 남기고 커밋만 다시 올�
   assert.ok(tab.body.walk().some((node) => node.href === stampResult.url));
   const retry = tab.body.walk().find((node) => node.textContent === "다시 올리기");
   assert.ok(retry);
-  await retry.listeners.click();
+  await retry.listeners.click({ isTrusted: true });
   await flush();
   assert.equal(pushes, 2);
   assert.equal(tab.calls.filter(({ type }) => type === "submit-proof").length, 1);
   assert.equal(completed, 1);
 });
 
-test("GitHub에 다시 연결해 저장소를 새로 골라도 완료된 도장을 다시 찍지 않는다", async () => {
-  const state = { ...both };
+test("GitHub 계정이 바뀌면 이전 제출을 다시 올리지 않는다", async () => {
   let pushes = 0;
-  let completed = 0;
-  const tab = page(({ type, repo }) => {
-    switch (type) {
-      case "submit-proof":
-        return stampResult;
-      case "push-code":
-        return ++pushes === 1 ? { error: "GitHub 연결 만료", reconnect: true } : githubResult;
-      case "connect-github":
-        state.repo = null;
-        return { connected: true, repo: null };
-      case "list-repos":
-        return { repos: ["user/algo"] };
-      case "choose-repo":
-        state.repo = repo;
-        return { ...githubResult, connected: true };
-    }
-  }, state);
-  tab.card({ ...solution, onStamped: () => { completed += 1; } });
+  const tab = page(({ type }) => {
+    if (type === "submit-proof") return stampResult;
+    if (type === "connect-github") return { login: "other", repo: null };
+    pushes += 1;
+    return { error: "GitHub 연결 만료", reconnect: true };
+  }, both);
+  tab.card();
   await flush();
   const reconnect = tab.body.walk().find((node) => node.textContent === "GitHub 다시 연결");
-  await reconnect.listeners.click();
+  await reconnect.listeners.click({ isTrusted: false });
+  assert.equal(tab.calls.filter(({ type }) => type === "connect-github").length, 0);
+  await reconnect.listeners.click({ isTrusted: true });
   await flush();
-  const pick = tab.body.walk().find((node) => node.textContent === "저장소 고르기");
-  await pick.listeners.click();
-  const select = tab.body.walk().find((node) => node.tag === "select");
-  select.value = "user/algo";
-  await select.listeners.change();
-  await flush();
-
-  assert.equal(pushes, 2);
+  assert.equal(pushes, 1);
   assert.equal(tab.calls.filter(({ type }) => type === "submit-proof").length, 1);
-  assert.equal(completed, 1);
+  assert.ok(tab.body.walk().some((node) => node.textContent?.includes("다시 제출해주세요")));
 });
 
 test("도장만 찍으면 저장소 없이 내 활동에 자동으로 기록한다", async () => {
@@ -243,9 +217,9 @@ test("도장만 찍으면 저장소 없이 내 활동에 자동으로 기록한�
     { connected: false, repo: null, destination: "proof", proofUserId: "owner" });
   tab.card({ ...solution, recordKey: "record" });
   await flush();
-  assert.deepEqual(tab.calls.map(({ type }) => type), ["github-state", "submit-proof"]);
-  assert.equal(tab.calls[1].expectedUserId, "owner");
-  assert.equal(tab.calls[1].groupId, undefined);
+  assert.deepEqual(tab.calls.map(({ type }) => type), ["submit-proof"]);
+  assert.equal(tab.calls[0].target.proofUserId, "owner");
+  assert.equal(tab.calls[0].groupId, undefined);
   assert.ok(tab.body.walk().some((node) => node.textContent === "내 활동에 기록"));
   assert.equal(tab.body.querySelector(".dojang-heading").textContent, "도장을 찍었습니다");
 });

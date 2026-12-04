@@ -3,8 +3,9 @@ window.dojangWorld = window.dojangWorld ?? crypto.randomUUID();
 window.dojangUploads = window.dojangUploads ?? new Map();
 
 window.dojangCard = function dojangCard({
-  title, code, problemUrl, language, level, grading, catalog, statement, mount, onStamped, recordKey,
+  title, code, problemUrl, language, level, grading, catalog, statement, onStamped, recordKey, target,
 }) {
+  if (!target) return;
   const key = JSON.stringify([problemUrl, language, code]);
   const previous = ownCard();
   if (previous?.dojangKey === key) return;
@@ -16,50 +17,45 @@ window.dojangCard = function dojangCard({
   const head = el("div", "dojang-head");
   head.append(seal(), el("span", "dojang-heading", "정답입니다"), closeButton());
   const body = el("div", "dojang-body");
-  const note = el("p", "dojang-note");
-  note.hidden = true;
   const stampKey = recordKey ?? crypto.randomUUID();
 
-  async function upload(state) {
-    state ??= await sendToBackground({ type: "github-state" });
-    if (state.error) return state;
-    if (state.destination === "proof") return { error: "팝업에서 도장만 찍기로 바뀌었습니다." };
-    const uploadKey = JSON.stringify(["github", key, state.repo]);
-    return sharePending(uploadKey, () =>
-      sendToBackground({
-        type: "push-code",
-        code,
-        title,
-        problemUrl,
-        language,
-        tags: "",
-        level,
-        grading,
-        catalog,
-        statement,
-      }),
-    );
+  function upload() {
+    const uploadKey = JSON.stringify(["github", key, target.githubLogin, target.repo]);
+    return sharePending(uploadKey, () => sendToBackground({
+      type: "push-code", code, title, problemUrl, language, level, grading, catalog, statement, target,
+    }));
   }
 
-  function stamp(userId) {
-    let expectedUserId = userId;
-    return async () => {
-      if (!expectedUserId) {
-        const state = await sendToBackground({ type: "github-state" });
-        if (state.error) return state;
-        expectedUserId = state.proofUserId;
-      }
-      const stampUploadKey = JSON.stringify(["proof", expectedUserId, recordKey ?? key]);
-      return sharePending(stampUploadKey, () => sendToBackground(
-        { type: "submit-proof", expectedUserId, recordKey: stampKey, title, problemUrl, code },
-        "도장을 찍지 못했습니다. 다시 시도해주세요.",
-      ));
-    };
+  function stamp() {
+    const stampUploadKey = JSON.stringify(["proof", target.proofUserId, recordKey ?? key]);
+    return sharePending(stampUploadKey, () => sendToBackground(
+      { type: "submit-proof", target, recordKey: stampKey, title, problemUrl, code },
+      "도장을 찍지 못했습니다. 다시 시도해주세요.",
+    ));
   }
-  const repo = pickAndPush(card, note, upload, stamp, onStamped);
-  body.append(titleRow(title), row("코드", `${code.split("\n").length}줄 · ${code.length}자`), repo, note);
+
+  const github = target.destination !== "proof" ? row("저장소", "올리는 중…") : null;
+  const proof = target.destination !== "github" ? row("도장", "찍는 중…") : null;
+  const both = Boolean(github && proof);
+  let remaining = both ? 2 : 1;
+  function finish(heading) {
+    remaining -= 1;
+    if (remaining !== 0) return;
+    onStamped?.();
+    card.querySelector(".dojang-heading").textContent = both
+      ? "저장소에 올리고 도장을 찍었습니다"
+      : heading;
+    countDown(card);
+  }
+
+  body.append(titleRow(title), row("코드", `${code.split("\n").length}줄 · ${code.length}자`));
+  if (github) body.append(github);
+  if (proof) body.append(proof);
   card.append(head, body);
-  (mount ?? document.body).append(card);
+  card.classList.add("dojang-result");
+  document.body.append(card);
+  if (proof) void stampProof(proof, stamp, finish);
+  if (github) void pushToRepo(github, upload, finish);
   window.dojangConfetti?.();
 };
 
@@ -167,225 +163,16 @@ function closeButton() {
   return button;
 }
 
-/** 저장소 연결·선택은 background에 맡기고, 고른 저장소만 화면에 표시합니다. */
-function repoRow({ tell, onReady }) {
-  const NEW_REPO = "new";
-  const line = el("div", "dojang-row");
-  const value = el("span", "dojang-repo");
-  line.append(el("span", null, "저장소"), value);
-  let current = null;
-
-  function button(className, text, onClick) {
-    const node = el("button", className, text);
-    node.type = "button";
-    node.addEventListener("click", () => onClick(node));
-    return node;
-  }
-
-  function show(state) {
-    current = state.repo;
-    if (state.connected && state.repo) {
-      const link = el("a", null, state.repo);
-      link.href = state.url;
-      link.target = "_blank";
-      link.rel = "noopener";
-      value.replaceChildren(link, button("dojang-text", "바꾸기", pick));
-    } else if (state.connected) {
-      value.replaceChildren(button("dojang-small", "저장소 고르기", pick));
-    } else if (state.repo) {
-      // 토큰이 거절됐어도 고른 저장소는 남아 있습니다. 같은 계정으로 다시 연결하면 이어 씁니다.
-      value.replaceChildren(
-        el("span", "dojang-muted", state.repo),
-        button("dojang-small", "다시 연결", connect),
-      );
-    } else {
-      value.replaceChildren(
-        button("dojang-small", "GitHub로 로그인", connect),
-      );
-    }
-  }
-
-  async function refresh() {
-    const state = await sendToBackground(
-      { type: "github-state" },
-      "GitHub 연결 상태를 읽지 못했습니다.",
-    );
-    if (state.error) {
-      tell(state.error, true);
-      value.replaceChildren(button("dojang-small", "다시 시도", refresh));
-    } else {
-      show(state);
-      onReady?.(state);
-    }
-  }
-
-  async function connect(node) {
-    const label = node.textContent;
-    node.disabled = true;
-    node.textContent = "연결하는 중…";
-    tell("GitHub 창에서 권한을 허용해주세요.");
-    const result = await sendToBackground(
-      { type: "connect-github" },
-      "GitHub 연결을 마치지 못했습니다. 다시 시도해주세요.",
-    );
-    if (result.error) {
-      node.disabled = false;
-      node.textContent = label;
-      tell(result.error, true);
-      return;
-    }
-    tell("");
-    // 같은 계정으로 다시 연결했으면 전에 고른 저장소가 그대로입니다.
-    const state = await sendToBackground(
-      { type: "github-state" },
-      "GitHub 연결 상태를 읽지 못했습니다.",
-    );
-    if (!state.error && state.connected && state.repo) {
-      show(state);
-      onReady(state);
-      return;
-    }
-    await pick();
-  }
-
-  /** 저장소 줄을 고르는 칸으로 바꿉니다. */
-  async function pick() {
-    const picker = el("div", "dojang-repo-pick");
-    const select = el("select");
-    select.append(new Option("저장소를 불러오는 중…", ""));
-    select.disabled = true;
-    // 고르지 않고 닫는 길입니다. 이미 고른 저장소를 그대로 두고 싶을 때도 씁니다.
-    const head = el("div", "dojang-pick-head");
-    head.append(
-      el("label", null, "어느 저장소에 올릴까요?"),
-      button("dojang-text", "취소", () => close()),
-    );
-    picker.append(head, select);
-    line.replaceWith(picker);
-
-    function close(changed = false) {
-      picker.replaceWith(line);
-      if (changed) void refresh();
-    }
-
-    const result = await sendToBackground(
-      { type: "list-repos" },
-      "저장소 목록을 불러오지 못했습니다.",
-    );
-    if (result.error) {
-      tell(result.error, true);
-      return close();
-    }
-    select.replaceChildren(
-      ...(current ? [] : [new Option("고르기", "")]),
-      ...result.repos.map((name) => new Option(name, name)),
-      new Option("새 저장소 만들기…", NEW_REPO),
-    );
-    // 목록 100개 밖의 저장소를 골라 뒀어도 지금 값은 보이게 합니다.
-    if (current && !result.repos.includes(current))
-      select.prepend(new Option(current, current));
-    select.value = current ?? "";
-    select.disabled = false;
-    select.focus();
-
-    let create = null;
-    select.addEventListener("change", async () => {
-      create?.remove();
-      create = null;
-      if (select.value === NEW_REPO) {
-        create = newRepoForm(() => close(true));
-        picker.append(create);
-        create.querySelector("input").focus();
-        return;
-      }
-      if (!select.value) return;
-      select.disabled = true;
-      const state = await sendToBackground(
-        { type: "choose-repo", repo: select.value },
-        "저장소를 고르지 못했습니다.",
-      );
-      select.disabled = false;
-      if (state.error) return tell(state.error, true);
-      tell("");
-      close(true);
-    });
-  }
-
-  /** 새 저장소 이름을 받는 칸입니다. 공개 저장소로 만들고 바로 올릴 곳으로 정합니다. */
-  function newRepoForm(done) {
-    const form = el("div", "dojang-repo-pick");
-    const name = el("input");
-    name.placeholder = "새 저장소 이름";
-    name.maxLength = 100;
-    const make = button("dojang-secondary", "공개 저장소로 만들기", async () => {
-      make.disabled = true;
-      const state = await sendToBackground(
-        { type: "create-repo", name: name.value },
-        "저장소를 만들지 못했습니다.",
-      );
-      make.disabled = false;
-      if (state.error) return tell(state.error, true);
-      tell("");
-      done();
-    });
-    form.append(name, make);
-    return form;
-  }
-
-  void refresh();
-  return { line };
-}
-
-function pickAndPush(card, note, upload, stamp, onStamped) {
-  let started = false;
-  function start(state) {
-    const proofOnly = state.destination === "proof";
-    if (started || (!proofOnly && (!state.connected || !state.repo))) return;
-    const both = state.destination === "both";
-    started = true;
-    card.classList.add("dojang-result");
-    // 입력이 끝났으므로 모달이 닫혀도 진행 상황을 볼 수 있게 옮깁니다.
-    if (card.parentElement) document.body.append(card);
-    const status = proofOnly ? row("도장", "찍는 중…") : row("저장소", "올리는 중…");
-    line.replaceWith(status);
-    let remaining = both ? 2 : 1;
-    function finish(heading) {
-      remaining -= 1;
-      if (remaining !== 0) return;
-      onStamped?.();
-      card.querySelector(".dojang-heading").textContent = both
-        ? "저장소에 올리고 도장을 찍었습니다"
-        : heading;
-      countDown(card);
-    }
-    if (proofOnly) {
-      void stampProof(status, stamp(state.proofUserId), finish);
-      return;
-    }
-    if (both) {
-      const proof = row("도장", "찍는 중…");
-      status.parentElement.append(proof);
-      void stampProof(proof, stamp(state.proofUserId), finish);
-    }
-    void pushToRepo(status, upload, finish, state);
-  }
-  const line = repoRow({
-    tell: teller(note),
-    onReady: start,
-  }).line;
-  return line;
-}
-
 /**
  * 저장소에 올리고 그 줄을 결과로 바꿉니다. 실패하면 이유와 다음 할 일을 카드 맨 아래에
  * 둡니다 — 줄 사이에 끼우면 찍기 전과 줄 순서가 달라집니다. 연결이 풀려 못 올렸으면
  * ‘다시 올리기’ 대신 ‘GitHub 다시 연결’을 두고, 연결되면 바로 이어 올립니다.
  */
-async function pushToRepo(line, upload, finish, state) {
+async function pushToRepo(line, upload, finish) {
   const value = line.lastChild;
   value.classList.remove("dojang-bad");
   value.textContent = "올리는 중…";
-  const result = await upload(state);
+  const result = await upload();
   if (result.error) {
     value.textContent = "올리지 못했습니다";
     value.classList.add("dojang-bad");
@@ -397,7 +184,8 @@ async function pushToRepo(line, upload, finish, state) {
       result.reconnect ? "GitHub 다시 연결" : "다시 올리기",
     );
     action.type = "button";
-    action.addEventListener("click", async () => {
+    action.addEventListener("click", async (event) => {
+      if (!event.isTrusted) return;
       action.disabled = true;
       if (result.reconnect) {
         action.textContent = "연결하는 중…";
@@ -412,20 +200,9 @@ async function pushToRepo(line, upload, finish, state) {
           tell(connected.error, true);
           return;
         }
-        // 다른 계정으로 연결했으면 저장소를 다시 골라야 합니다. 고르면 이어서 올립니다.
         if (!connected.repo) {
           action.remove();
-          tell("");
-          const picker = repoRow({
-            tell,
-            onReady: (state) => {
-              if (!state.connected || !state.repo) return;
-              picker.replaceWith(line);
-              note.remove();
-              void pushToRepo(line, upload, finish, state);
-            },
-          }).line;
-          line.replaceWith(picker);
+          tell("계정이 바뀌었습니다. 팝업에서 저장소를 고르고 다시 제출해주세요.", true);
           return;
         }
       }
@@ -471,7 +248,8 @@ async function stampProof(line, stamp, finish) {
   const note = el("p", "dojang-note dojang-bad", result.error);
   const action = el("button", "dojang-secondary", result.reconnect ? "도장 계정으로 로그인" : "도장 다시 찍기");
   action.type = "button";
-  action.addEventListener("click", async () => {
+  action.addEventListener("click", async (event) => {
+    if (!event.isTrusted) return;
     action.disabled = true;
     if (result.reconnect) {
       const connected = await sendToBackground({ type: "connect-proof" }, "도장 계정으로 로그인하지 못했습니다.");

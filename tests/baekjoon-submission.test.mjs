@@ -5,10 +5,10 @@ import { createContext, runInContext } from "node:vm";
 
 const source = readFileSync(new URL("../extension/content/baekjoon.js", import.meta.url), "utf8");
 
-function submitPage() {
+function submitPage({ enabled = true } = {}) {
   const listeners = new Map();
   const timers = [];
-  const stored = new Map();
+  const messages = [];
   let now = 1000;
   const form = {
     action: "https://acmicpc.net/submit/1000",
@@ -17,17 +17,17 @@ function submitPage() {
     querySelector: () => ({ textContent: "C++17" }),
   };
   runInContext(source, createContext({
-    window: {},
+    window: { dojangRecording: {
+      enabled: () => enabled,
+      request: (message) => messages.push(message),
+    } },
     location: { origin: "https://acmicpc.net", pathname: "/submit/1000", search: "" },
     document: {
       getElementById: () => form,
       querySelector: () => ({ getAttribute: () => "/user/fixture" }),
     },
     URLSearchParams,
-    sessionStorage: {
-      getItem: (key) => stored.get(key) ?? null,
-      setItem: (key, value) => stored.set(key, value),
-    },
+    sessionStorage: { removeItem: () => {} },
     Date: { now: () => now },
     crypto: { randomUUID: () => "fixture-key" },
     setTimeout: (callback, delay) => timers.push({ callback, dueAt: now + delay }),
@@ -47,7 +47,7 @@ function submitPage() {
         return code;
       } },
     }),
-    pending: () => JSON.parse(stored.get("dojang.baekjoon.pending") ?? null),
+    pending: () => messages.findLast((message) => message.type === "boj-submit") ?? null,
   };
 }
 
@@ -70,5 +70,12 @@ test("직접 누르지 않았거나 지난 클릭으로는 제출을 감지하�
   page.click();
   page.advance(121_000);
   page.serialize("stale code");
+  assert.equal(page.pending(), null);
+});
+
+test("자동 기록을 켜기 전에는 제출 코드를 읽지 않는다", () => {
+  const page = submitPage({ enabled: false });
+  page.click();
+  page.serialize("code");
   assert.equal(page.pending(), null);
 });

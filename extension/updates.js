@@ -31,6 +31,10 @@ async function latestVersion() {
 
 export async function availableUpdate(installed) {
   try {
+    // 스토어에서 설치한 확장은 Chrome이 업데이트합니다.
+    const { installType } = await chrome.management.getSelf();
+    if (installType !== "development") return null;
+
     const latest = await latestVersion();
     if (!latest) return null;
 

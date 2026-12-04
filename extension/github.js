@@ -80,11 +80,15 @@ function toRepo(data) {
 
 /** 연결 상태입니다. `{ token, login, repo }`이고, 토큰이 거절되면 token만 비웁니다. */
 export async function getGithub() {
-  return (await chrome.storage.local.get(GITHUB_KEY))[GITHUB_KEY] ?? null;
+  const selection = (await chrome.storage.local.get(GITHUB_KEY))[GITHUB_KEY];
+  if (!selection) return null;
+  const credentials = (await chrome.storage.session.get(GITHUB_KEY))[GITHUB_KEY];
+  return { ...selection, token: credentials && credentials.login === selection.login ? credentials.token : null };
 }
 
-async function saveGithub(github) {
-  await chrome.storage.local.set({ [GITHUB_KEY]: github });
+async function saveGithub({ token, ...selection }) {
+  await chrome.storage.session.set({ [GITHUB_KEY]: { login: selection.login, token } });
+  await chrome.storage.local.set({ [GITHUB_KEY]: selection });
 }
 
 /**
@@ -92,6 +96,7 @@ async function saveGithub(github) {
  * 있어야 해서 여기서는 못 합니다. 권한까지 거두려면 GitHub 설정에서 지웁니다.
  */
 export async function disconnectGithub() {
+  await chrome.storage.session.remove(GITHUB_KEY);
   await chrome.storage.local.remove(GITHUB_KEY);
 }
 
@@ -181,6 +186,7 @@ export async function githubState() {
   const github = await getGithub();
   return {
     connected: Boolean(github?.token),
+    githubLogin: github?.login ?? null,
     repo: github?.repo ? repoName(github.repo) : null,
     url: github?.repo ? repoUrl(github.repo) : null,
   };
@@ -223,6 +229,9 @@ export async function uploadSolution(input) {
     throw new Error("이 문제는 저장소에 둘 자리를 정하지 못했습니다.");
   return withToken(async (token, github) => {
     if (!github.repo) throw new Error("올릴 저장소를 먼저 골라주세요.");
+    if (input.target && (
+      input.target.githubLogin !== github.login || input.target.repo !== repoName(github.repo)
+    )) throw new Error("GitHub 계정이나 저장소가 바뀌었습니다.");
     const { branch, unchanged } = await commitFiles(
       token,
       github.repo,
@@ -247,6 +256,7 @@ export async function commitFiles(token, repo, files, message) {
   const base = repoPath(repo);
   const info = await api(token, base);
   // 목록에서 고른 뒤 권한이 바뀌었을 수 있습니다. 트리를 짓기 전에 멈춥니다.
+  if (info.private || info.archived) throw new Error("쓰기 가능한 공개 저장소를 선택해주세요.");
   if (info.permissions && !info.permissions.push) throw new GithubError(403);
   const branch = info.default_branch;
 

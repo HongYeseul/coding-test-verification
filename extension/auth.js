@@ -44,7 +44,7 @@ async function store(session) {
     // 만료 30초 전부터 미리 갱신해 등록 도중에 끊기지 않게 합니다.
     expiresAt: Date.now() + (session.expires_in ?? 3600) * 1000 - 30_000,
   };
-  await chrome.storage.local.set({ [SESSION_KEY]: saved });
+  await chrome.storage.session.set({ [SESSION_KEY]: saved });
   return saved;
 }
 
@@ -120,30 +120,41 @@ export async function keepSession(session) {
 }
 
 export async function signOut() {
-  await chrome.storage.local.remove(SESSION_KEY);
+  await chrome.storage.session.remove(SESSION_KEY);
 }
 
 /** 저장된 세션을 돌려주고, 만료가 가까우면 먼저 갱신합니다. */
+let refreshing = null;
 export async function getSession() {
-  const stored = (await chrome.storage.local.get(SESSION_KEY))[SESSION_KEY];
+  const stored = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY];
   if (!stored?.refreshToken) return null;
   if (stored.expiresAt > Date.now()) return stored;
+  if (refreshing?.token === stored.refreshToken) return refreshing.result;
+  const active = { token: stored.refreshToken, result: refreshSession(stored.refreshToken) };
+  refreshing = active;
   try {
-    return await store(
-      await tokenRequest("refresh_token", { refresh_token: stored.refreshToken }),
-    );
-  } catch {
-    await signOut();
-    return null;
+    return await active.result;
+  } finally {
+    if (refreshing === active) refreshing = null;
   }
+}
+
+async function refreshSession(token) {
+  const renewed = await tokenRequest("refresh_token", { refresh_token: token }).catch(() => null);
+  const storage = chrome.storage.session;
+  const current = (await storage.get(SESSION_KEY))[SESSION_KEY];
+  if (current?.refreshToken !== token) return current ?? null;
+  if (renewed) return store(renewed);
+  await storage.remove(SESSION_KEY);
+  return null;
 }
 
 /** 액세스 토큰의 sub가 곧 사용자 아이디입니다. 서명 검증은 서버와 RLS가 합니다. */
 export function userIdFrom(accessToken) {
   const payload = accessToken.split(".")[1];
   if (!payload) return null;
-  const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
   try {
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
     return JSON.parse(json).sub ?? null;
   } catch {
     return null;

@@ -8,12 +8,13 @@ const release = {
   assets: [{ name: "dojang-extension-v0.3.10.zip", state: "uploaded" }],
 };
 
-function fakeReleaseApi(t, payload, { ok = true } = {}) {
+function fakeReleaseApi(t, payload, { ok = true, installType = "development" } = {}) {
   const requests = [];
   const stored = {};
   const originalChrome = globalThis.chrome;
   const originalFetch = globalThis.fetch;
   globalThis.chrome = {
+    management: { getSelf: async () => ({ installType }) },
     storage: {
       local: {
         get: async (key) => ({ [key]: stored[key] }),
@@ -46,6 +47,12 @@ test("공개 ZIP 버전을 숫자로 비교하며 조회 결과를 한 시간 �
   stored[CACHE_KEY].checkedAt -= 60 * 60_000;
   await availableUpdate("0.3.2");
   assert.equal(requests.length, 2);
+});
+
+test("스토어 설치본에서는 GitHub ZIP 업데이트를 조회하지 않는다", async (t) => {
+  const { requests } = fakeReleaseApi(t, release, { installType: "normal" });
+  assert.equal(await availableUpdate("0.3.2"), null);
+  assert.equal(requests.length, 0);
 });
 
 test("ZIP이 아직 게시되지 않았거나 사전 릴리스면 업데이트를 표시하지 않는다", async (t) => {

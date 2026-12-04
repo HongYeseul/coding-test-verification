@@ -36,19 +36,22 @@
     return `https://neetcode.io/problems/${encodeURIComponent(problemId)}`;
   }
 
-  function onAccepted(event) {
+  async function onAccepted(event) {
     // 끊겼거나 뒤를 이은 쪽이 있으면 물러나고, 떠 있던 카드도 치웁니다.
     if (window.dojangNeetcode !== owner || !window.dojangConnected()) {
       window.removeEventListener("dojang:neetcode-accepted", onAccepted);
       if (!window.dojangCardShowingResult()) window.dojangCardRemove();
       return;
     }
-    const { problemId, code, language, grading } = event.detail ?? {};
+    const { problemId, code, language, grading, attemptId } = event.detail ?? {};
     if (!problemId || !code) return;
+    const target = await window.dojangRecording.accept(problemId, attemptId);
+    if (!target || window.dojangNeetcode !== owner) return;
     window.dojangCard({
       title: problemTitle(),
       code,
       problemUrl: problemUrl(problemId),
+      target,
       // 이 파일보다 먼저 붙은 옛 가로채기는 언어와 채점을 싣지 않습니다. 그때는 확장자를
       // 모르고 커밋 메시지에 통과 수가 빠집니다.
       language: typeof language === "string" ? language : "",

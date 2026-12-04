@@ -16,6 +16,8 @@ const SOURCE = readFileSync(
   "utf8",
 );
 
+const BRIDGE = readFileSync(new URL("../extension/content/submit-bridge.js", import.meta.url), "utf8");
+
 const SUBMIT_URL = "/api/executeCodeFunctionHttp";
 const RUN_URL = "/api/runCodeFunctionHttp";
 const CODE =
@@ -44,14 +46,16 @@ function judged(description) {
  * 확장이 끼어들기 전의 페이지를 흉내 냅니다.
  * 브라우저에서는 window가 곧 전역이라 가짜 페이지도 그렇게 만듭니다.
  */
-function pageWith(responseBody) {
+function pageWith(responseBody, { armed = true } = {}) {
   const events = [];
+  const listeners = new Map();
   const fetchCalls = [];
-  const response = { clone: () => ({ json: async () => responseBody }) };
+  const response = { ok: true, clone: () => ({ json: async () => responseBody }) };
 
   class FakeXHR {
     constructor() {
       this.listeners = {};
+      this.status = 200;
       // NeetCode가 실제로 쓰는 값입니다.
       this.responseType = "text";
       this.responseText = JSON.stringify(responseBody);
@@ -68,6 +72,8 @@ function pageWith(responseBody) {
   }
 
   const context = createContext({
+    URL,
+    location: new URL("https://neetcode.io/problems/duplicate-integer/question"),
     fetch: async (...args) => {
       fetchCalls.push(args);
       return response;
@@ -79,10 +85,16 @@ function pageWith(responseBody) {
         this.detail = init?.detail;
       }
     },
+    addEventListener: (type, listener) => listeners.set(type, listener),
     dispatchEvent: (event) => events.push(event),
   });
   context.window = context;
+  runInContext(BRIDGE, context);
   runInContext(SOURCE, context);
+  const arm = () => listeners.get("dojang:submit-start")({
+    detail: { id: "duplicate-integer", attemptId: "fixture-attempt" },
+  });
+  if (armed) arm();
   return { window: context, events, fetchCalls, response, FakeXHR };
 }
 
@@ -182,4 +194,13 @@ test("fetch로 나가도 알린다 — HttpClient가 withFetch()로 바뀔 때�
   // 사본을 읽으므로 페이지가 받는 응답 객체는 바뀌지 않아야 합니다.
   assert.equal(returned, page.response);
   assert.equal(page.fetchCalls.length, 1);
+});
+
+test("제출 버튼 클릭이 없거나 다른 오리진으로 보낸 요청을 기록하지 않는다", () => {
+  const tab = pageWith(judged("Accepted"), { armed: false });
+  submitViaXhr(tab);
+  assert.equal(tab.events.length, 0);
+  const other = pageWith(judged("Accepted"));
+  submitViaXhr(other, { url: "https://elsewhere.example" + SUBMIT_URL });
+  assert.equal(other.events.length, 0);
 });

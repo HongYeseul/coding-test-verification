@@ -73,16 +73,18 @@ test("설치하거나 바꾸면 열려 있던 문제 탭에 manifest의 스크�
     assert.deepEqual(
       summary(injected),
       {
-        1: ["content/overlay.css", "content/programmers.js@ISOLATED"],
+        1: ["content/recording.js@ISOLATED", "content/overlay.css", "content/programmers.js@ISOLATED"],
         // NeetCode 요청을 엿보는 파일은 페이지 쪽 세계에 들어가야 합니다.
         2: [
+          "content/recording.js@ISOLATED",
           "content/neetcode-intercept.js@MAIN",
           "content/overlay.css",
           "content/neetcode.js@ISOLATED",
         ],
-        3: ["content/overlay.css", "content/baekjoon.js@ISOLATED"],
+        3: ["content/recording.js@ISOLATED", "content/overlay.css", "content/baekjoon.js@ISOLATED"],
         // LeetCode도 같습니다.
         4: [
+          "content/recording.js@ISOLATED",
           "content/leetcode-intercept.js@MAIN",
           "content/overlay.css",
           "content/leetcode.js@ISOLATED",
@@ -102,5 +104,5 @@ test("크롬이 업데이트될 때는 넣지 않는다", async () => {
 test("넣지 못하는 탭이 있어도 나머지 탭에는 넣는다", async () => {
   const injected = fakeChrome({ failingTab: 1 });
   await injectIntoOpenTabs({ reason: "install" });
-  assert.equal(summary(injected)[2]?.length, 3);
+  assert.equal(summary(injected)[2]?.length, 4);
 });

@@ -16,6 +16,8 @@ const SOURCE = readFileSync(
   "utf8",
 );
 
+const BRIDGE = readFileSync(new URL("../extension/content/submit-bridge.js", import.meta.url), "utf8");
+
 const SUBMIT_URL = "/problems/two-sum/submit/";
 const SUBMISSION_ID = 2156492751;
 const CHECK_URL = `/submissions/detail/${SUBMISSION_ID}/v2/check/`;
@@ -96,14 +98,16 @@ const RUN_RESULT = {
  * 확장이 끼어들기 전의 페이지를 흉내 냅니다. 브라우저에서는 window가 곧 전역이라 가짜
  * 페이지도 그렇게 만듭니다. 서버 대신 reply로 다음 응답을 정합니다.
  */
-function page() {
+function page({ armed = true } = {}) {
   const events = [];
+  const listeners = new Map();
   let next = null;
-  const response = { clone: () => ({ json: async () => next }) };
+  const response = { ok: true, clone: () => ({ json: async () => next }) };
 
   class FakeXHR {
     constructor() {
       this.listeners = {};
+      this.status = 200;
       this.responseType = "text";
     }
     open() {}
@@ -129,10 +133,15 @@ function page() {
         this.detail = init?.detail;
       }
     },
+    addEventListener: (type, listener) => listeners.set(type, listener),
     dispatchEvent: (event) => events.push(event),
   });
   context.window = context;
+  runInContext(BRIDGE, context);
   runInContext(SOURCE, context);
+  const arm = () => listeners.get("dojang:submit-start")({
+    detail: { id: "two-sum", attemptId: "fixture-attempt" },
+  });
 
   /** fetch로 요청 하나를 보내고 확장이 응답을 다 읽을 때까지 기다립니다. */
   async function call(url, { body, reply }) {
@@ -151,6 +160,7 @@ function page() {
     request.finish(reply);
   }
 
+  if (armed) arm();
   return { window: context, events, response, call, xhr };
 }
 
@@ -192,6 +202,7 @@ test("정답이면 제출한 코드와 채점 요약을 실어 한 번 알린다
   assert.equal(event.detail.grading.memory, "14.9 MB");
   // 알리는 값은 이 넷뿐입니다. 채점 응답의 다른 칸은 옮기지 않습니다.
   assert.deepEqual(Object.keys(event.detail).sort(), [
+    "attemptId",
     "code",
     "grading",
     "language",
@@ -280,7 +291,7 @@ test("이미 열린 탭에 한 번 더 들어와도 정답 한 번에 한 번만
   assert.equal(tab.events.length, 1);
 });
 
-test("XMLHttpRequest로 바뀌어도 알린다", () => {
+test("XMLHttpRequest로 바뀌어도 알린다", async () => {
   const tab = page();
   tab.xhr(SUBMIT_URL, {
     body: submitBody(),
@@ -288,9 +299,22 @@ test("XMLHttpRequest로 바뀌어도 알린다", () => {
   });
   tab.xhr(CHECK_URL, { reply: { state: "PENDING" } });
   tab.xhr(CHECK_URL, { reply: judged() });
+  await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(tab.events.length, 1);
   assert.equal(tab.events[0].detail.code, CODE);
+});
+
+test("사이트가 먼저 채점을 물어도 제출 응답에서 번호를 확인한 뒤 처리한다", async () => {
+  const tab = page();
+  let receiveSubmission;
+  const lateSubmission = new Promise((resolve) => { receiveSubmission = resolve; });
+  await tab.call(SUBMIT_URL, { body: submitBody(), reply: lateSubmission });
+  await tab.call(CHECK_URL, { reply: judged() });
+  assert.equal(tab.events.length, 0);
+  receiveSubmission({ submission_id: SUBMISSION_ID });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(tab.events.length, 1);
 });
 
 test("본문이 깨져 있어도 페이지를 막지 않는다", async () => {
@@ -315,4 +339,20 @@ test("페이지가 받는 응답은 그대로 둔다", async () => {
     reply: { submission_id: SUBMISSION_ID },
   });
   assert.equal(returned, tab.response);
+});
+
+test("제출 버튼 클릭이 연결되지 않으면 실제 채점 응답을 읽지 않는다", async () => {
+  const tab = page({ armed: false });
+  await submitAndJudge(tab);
+  assert.equal(tab.events.length, 0);
+});
+
+test("다른 오리진에서 동일한 경로로 응답해도 제출로 세지 않는다", async () => {
+  const tab = page();
+  await tab.call("https://elsewhere.example" + SUBMIT_URL, {
+    body: submitBody(),
+    reply: { submission_id: SUBMISSION_ID },
+  });
+  await tab.call(CHECK_URL, { reply: judged() });
+  assert.equal(tab.events.length, 0);
 });

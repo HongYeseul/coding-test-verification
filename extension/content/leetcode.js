@@ -71,16 +71,18 @@
     return `https://leetcode.com/problems/${encodeURIComponent(slug)}`;
   }
 
-  function onAccepted(event) {
+  async function onAccepted(event) {
     // 끊겼거나 뒤를 이은 쪽이 있으면 물러나고, 떠 있던 카드도 치웁니다.
     if (window.dojangLeetcode !== owner || !window.dojangConnected()) {
       window.removeEventListener("dojang:leetcode-accepted", onAccepted);
       if (!window.dojangCardShowingResult()) window.dojangCardRemove();
       return;
     }
-    const { slug, code, language, grading } = event.detail ?? {};
+    const { slug, code, language, grading, attemptId } = event.detail ?? {};
     if (typeof slug !== "string" || !slug || typeof code !== "string" || !code)
       return;
+    const target = await window.dojangRecording.accept(slug, attemptId);
+    if (!target || window.dojangLeetcode !== owner) return;
     const link = headingLink(slug);
     window.dojangCard({
       title: problemTitle(link),
@@ -88,7 +90,8 @@
       problemUrl: problemUrl(slug),
       language: typeof language === "string" ? language : "",
       level: problemLevel(link),
-      statement: problemStatement(link),
+      statement: target.destination === "proof" ? null : problemStatement(link),
+      target,
       grading: {
         passed: Number.isInteger(grading?.passed) ? grading.passed : null,
         total: Number.isInteger(grading?.total) ? grading.total : null,

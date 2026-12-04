@@ -3,6 +3,7 @@
 #
 #   bash extension/release.sh            # zip만 만들고 멈춤
 #   bash extension/release.sh --publish  # 태그와 릴리스까지 생성
+#   bash extension/release.sh --store    # Chrome 웹 스토어 업로드용 zip 생성
 set -euo pipefail
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,8 +12,12 @@ REPO_DIR="$(cd "$SOURCE_DIR/.." && pwd)"
 cd "$REPO_DIR"
 VERSION="$(python3 -c "import json;print(json.load(open('$SOURCE_DIR/manifest.json'))['version'])")"
 TAG="extension-v$VERSION"
+MODE="${1:-}"
 WORK="$(mktemp -d)"
 ZIP="$REPO_DIR/dojang-extension-v$VERSION.zip"
+if [ "$MODE" = "--store" ]; then
+  ZIP="$REPO_DIR/dojang-extension-v$VERSION-chrome-web-store.zip"
+fi
 trap 'rm -rf "$WORK"' EXIT
 
 # 압축을 풀면 폴더 하나가 나오게 담습니다. 크롬에서 그 폴더를 고르면 됩니다.
@@ -25,24 +30,36 @@ rm -f "$WORK/dojang-extension/install.sh" \
       "$WORK/dojang-extension/README.md" \
       "$WORK/dojang-extension/RELEASE_NOTES.md"
 
-# 확장 아이디를 고정하는 key가 빠지면 로그인이 막힙니다.
-python3 - "$WORK/dojang-extension/manifest.json" <<'PY'
+python3 - "$WORK/dojang-extension/manifest.json" "$MODE" <<'PY'
 import json, sys
-manifest = json.load(open(sys.argv[1], encoding="utf-8"))
-if "key" not in manifest:
+from pathlib import Path
+
+path = Path(sys.argv[1])
+manifest = json.loads(path.read_text(encoding="utf-8"))
+if "key" not in manifest and sys.argv[2] != "--store":
     raise SystemExit("manifest.json에 key가 없습니다. 확장 아이디가 달라져 로그인이 막힙니다.")
 for host in manifest["host_permissions"]:
     if "localhost" in host or "127.0.0.1" in host:
         raise SystemExit(f"로컬 주소가 남아 있습니다: {host}")
+if sys.argv[2] == "--store":
+    # 스토어가 발급한 ID의 로그인 복귀 주소는 Supabase에 별도로 등록합니다.
+    manifest.pop("key", None)
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 PY
 grep -q "localhost" "$WORK/dojang-extension/config.js" &&
   { echo "config.js가 아직 로컬을 가리킵니다." >&2; exit 1; } || true
 
 rm -f "$ZIP"
+if [ "$MODE" = "--store" ]; then
+  (cd "$WORK/dojang-extension" && zip -qr "$ZIP" . -x 'screenshots/' 'screenshots/*' 'capture.js')
+  echo "· Chrome 웹 스토어 업로드용 ZIP을 만들었습니다: $ZIP"
+  exit 0
+fi
+
 (cd "$WORK" && zip -qr "$ZIP" dojang-extension)
 echo "· 만들었습니다: $ZIP ($(unzip -l "$ZIP" | tail -1 | awk '{print $2}')개 파일)"
 
-if [ "${1:-}" != "--publish" ]; then
+if [ "$MODE" != "--publish" ]; then
   echo "· 올리려면 --publish 를 붙여 다시 실행하세요."
   exit 0
 fi

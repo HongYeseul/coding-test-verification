@@ -1,13 +1,18 @@
 import { CONFIG } from "./config.js";
-import { availableUpdate, RELEASES_URL } from "./updates.js";
+import { availableUpdate } from "./updates.js";
 
 const view = Object.fromEntries(
   ["connect", "settings", "repo", "repo-link", "create", "repo-name", "create-button", "signout", "status",
-    "destination", "repo-settings", "profile-link", "installed-version",
+    "destination", "recording", "recording-details", "repo-settings", "profile-link", "installed-version",
     "update-release", "update-version", "release-notes"]
     .map((id) => [id, document.getElementById(id)]),
 );
 const NEW_REPO = "new";
+const RECORDING_DETAILS = {
+  github: "풀이 코드와 문제 정보를 공개 저장소에 올립니다.",
+  proof: "풀이를 내 활동에 남기고, 참여 중인 코딩 스터디에 반영합니다.",
+  both: "풀이를 공개 저장소에 올리고 내 활동과 코딩 스터디에 도장을 찍습니다.",
+};
 let revision = 0;
 let destination = "github";
 let connectAction = "connect-github";
@@ -15,7 +20,7 @@ let connectAction = "connect-github";
 document.getElementById("seal").append(window.dojangSeal({ size: 26 }));
 const installedVersion = chrome.runtime.getManifest().version;
 view["installed-version"].textContent = `v${installedVersion}`;
-view["release-notes"].href = RELEASES_URL;
+view["release-notes"].href = `${CONFIG.siteUrl}/releases`;
 view["profile-link"].href = `${CONFIG.siteUrl}/settings/profile#activity`;
 void availableUpdate(installedVersion).then((release) => {
   if (!release) return;
@@ -50,6 +55,8 @@ async function render() {
   const needsProof = destination === "both" && state.connected && !state.proofUserId;
   connectAction = proofOnly || needsProof ? "connect-proof" : "connect-github";
   view.destination.value = destination;
+  view["recording-details"].textContent = RECORDING_DETAILS[destination];
+  view.recording.checked = state.recordingEnabled;
   view.settings.hidden = false;
   view.connect.hidden = connected && !needsProof;
   view.connect.textContent = needsProof ? "도장 계정으로 로그인" : !proofOnly && state.repo ? "GitHub 다시 연결" : "GitHub로 로그인";
@@ -128,7 +135,19 @@ view.signout.addEventListener("click", async () => {
   await render();
 });
 
+view.recording.addEventListener("change", async () => {
+  const enabled = view.recording.checked;
+  view.recording.disabled = true;
+  const result = await request({ type: "set-recording", enabled });
+  view.recording.disabled = false;
+  if (result.error) {
+    view.recording.checked = !enabled;
+    say(result.error, true);
+  }
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes["dojang.github"] || changes["dojang.session"])) void render();
+  if ((area === "local" || area === "session") &&
+      (changes["dojang.github"] || changes["dojang.session"])) void render();
 });
 void render();

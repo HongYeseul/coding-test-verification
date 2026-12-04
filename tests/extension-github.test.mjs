@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { protectStorage } from "../extension/storage.js";
+import { getSession } from "../extension/auth.js";
 import { CONFIG } from "../extension/config.js";
 import {
   chooseRepoByName,
@@ -213,19 +215,25 @@ test("쓸 권한이 없는 저장소에는 트리를 짓기 전에 멈춘다", a
   assert.deepEqual(steps(calls), [`GET ${BASE}`]);
 });
 
-/** chrome.storage.local을 흉내 냅니다. */
-function fakeStorage(initial) {
-  const store = { ...initial };
-  globalThis.chrome = {
-    storage: {
-      local: {
-        get: async (key) => (key in store ? { [key]: store[key] } : {}),
-        set: async (items) => Object.assign(store, items),
-        remove: async (key) => delete store[key],
-      },
-    },
-  };
-  return store;
+/** 확장 설정과 브라우저 세션의 보관 위치를 따로 흉내 냅니다. */
+function fakeStorage(initial, { legacy = false } = {}) {
+  const local = { ...initial };
+  const session = {};
+  if (!legacy && local["dojang.github"]) {
+    const { token, ...selection } = local["dojang.github"];
+    local["dojang.github"] = selection;
+    if (token) session["dojang.github"] = { login: selection.login, token };
+  }
+  const area = (data) => ({
+    setAccessLevel: async ({ accessLevel }) => assert.equal(accessLevel, "TRUSTED_CONTEXTS"),
+    get: async (keys) => Object.fromEntries(
+      [keys].flat().filter((key) => key in data).map((key) => [key, data[key]]),
+    ),
+    set: async (items) => Object.assign(data, items),
+    remove: async (keys) => { for (const key of [keys].flat()) delete data[key]; },
+  });
+  globalThis.chrome = { storage: { local: area(local), session: area(session) } };
+  return { local, session };
 }
 
 const SOLUTION = {
@@ -259,7 +267,8 @@ test("GitHub가 토큰을 거절하고 새로 받지도 못하면 토큰만 버�
     assert.equal(error.reconnect, true);
     return true;
   });
-  assert.deepEqual(store["dojang.github"], { token: null, login: "yeseul", repo: REPO });
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.equal(store.session["dojang.github"]?.token ?? null, null);
 });
 
 /**
@@ -309,8 +318,9 @@ test("토큰이 거절되면 창 없이 새 토큰을 받아 한 번 더 올린�
   // 보이지 않는 창으로 한 번만 받았습니다.
   assert.deepEqual(opened.map((flow) => flow.interactive), [false]);
   assert.equal(opened[0].url.searchParams.get("scopes"), "public_repo");
-  assert.deepEqual(store["dojang.github"], { token: "gho_new", login: "yeseul", repo: REPO });
-  assert.equal(store["dojang.session"].accessToken, "supabase-access");
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.deepEqual(store.session["dojang.github"], { login: "yeseul", token: "gho_new" });
+  assert.equal(store.session["dojang.session"].accessToken, "supabase-access");
 });
 
 test("연결이 풀린 채로 찍어도 창 없이 다시 받아 올린다", async () => {
@@ -321,7 +331,7 @@ test("연결이 풀린 채로 찍어도 창 없이 다시 받아 올린다", asy
   // 토큰이 비어 있어도 고른 저장소가 있으면 카드가 올려 봅니다.
   assert.equal(await uploadTarget(), "yeseul/algo");
   assert.equal((await uploadSolution(SOLUTION)).repo, "yeseul/algo");
-  assert.equal(store["dojang.github"].token, "gho_new");
+  assert.equal(store.session["dojang.github"].token, "gho_new");
 });
 
 test("github.com에 다른 계정으로 로그인돼 있으면 조용히 받은 토큰을 쓰지 않는다", async () => {
@@ -330,9 +340,10 @@ test("github.com에 다른 계정으로 로그인돼 있으면 조용히 받은 
   fakeQuietSignIn({ login: "friend" });
 
   await assert.rejects(uploadSolution(SOLUTION), (error) => error.reconnect === true);
-  assert.deepEqual(store["dojang.github"], { token: null, login: "yeseul", repo: REPO });
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.equal(store.session["dojang.github"]?.token ?? null, null);
   // 도장 계정도 바꾸지 않습니다.
-  assert.equal(store["dojang.session"], undefined);
+  assert.equal(store.session["dojang.session"], undefined);
 });
 
 test("창 없이 받을 수 없으면 다시 연결하게 한다", async () => {
@@ -342,7 +353,8 @@ test("창 없이 받을 수 없으면 다시 연결하게 한다", async () => {
 
   await assert.rejects(uploadSolution(SOLUTION), (error) => error.reconnect === true);
   assert.deepEqual(opened.map((flow) => flow.interactive), [false]);
-  assert.deepEqual(store["dojang.github"], { token: null, login: "yeseul", repo: REPO });
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.equal(store.session["dojang.github"]?.token ?? null, null);
 });
 
 test("저장소를 연결하지 않았으면 GitHub를 부르지 않는다", async () => {
@@ -358,7 +370,7 @@ test("저장소를 연결하지 않았으면 GitHub를 부르지 않는다", asy
  * 저장소 연결은 같은 Supabase GitHub 로그인에 권한만 더해 한 번 더 거칩니다.
  * 로그인 창과 토큰 교환, GitHub의 /user를 흉내 냅니다.
  */
-function fakeSignIn(store, { providerToken = "gho_new", scopes = "public_repo, user:email", login = "yeseul" } = {}) {
+function fakeSignIn({ providerToken = "gho_new", scopes = "public_repo, user:email", login = "yeseul" } = {}) {
   const opened = [];
   globalThis.chrome.identity = {
     getRedirectURL: () => "https://pkpabpnpecgcpakaehojnphgeajoieih.chromiumapp.org/",
@@ -386,52 +398,54 @@ function fakeSignIn(store, { providerToken = "gho_new", scopes = "public_repo, u
       });
     return new Response("{}", { status: 404 });
   };
-  return { opened, store };
+  return { opened };
 }
 
 test("연결하면 공개 저장소 쓰기 권한을 청하고 GitHub가 준 토큰을 간직한다", async () => {
   const store = fakeStorage({});
-  const { opened } = fakeSignIn(store);
+  const { opened } = fakeSignIn();
 
   assert.deepEqual(await connectGithub(), { login: "yeseul", repo: null });
   assert.equal(opened.length, 1);
   assert.equal(opened[0].searchParams.get("provider"), "github");
   assert.equal(opened[0].searchParams.get("scopes"), "public_repo");
-  assert.deepEqual(store["dojang.github"], { token: "gho_new", login: "yeseul", repo: null });
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: null });
+  assert.deepEqual(store.session["dojang.github"], { login: "yeseul", token: "gho_new" });
   // 권한을 더 받으며 새로 받은 도장 세션도 간직합니다.
-  assert.equal(store["dojang.session"].accessToken, "supabase-access");
+  assert.equal(store.session["dojang.session"].accessToken, "supabase-access");
 });
 
 test("같은 계정으로 다시 연결하면 고른 저장소를 그대로 둔다", async () => {
   const store = fakeStorage({ "dojang.github": { token: null, login: "yeseul", repo: REPO } });
-  fakeSignIn(store);
+  fakeSignIn();
 
   assert.deepEqual(await connectGithub(), { login: "yeseul", repo: "yeseul/algo" });
-  assert.deepEqual(store["dojang.github"], { token: "gho_new", login: "yeseul", repo: REPO });
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.deepEqual(store.session["dojang.github"], { login: "yeseul", token: "gho_new" });
 });
 
 test("다른 계정으로 연결하면 저장소를 다시 고르게 한다", async () => {
   const store = fakeStorage({ "dojang.github": { token: null, login: "yeseul", repo: REPO } });
-  fakeSignIn(store, { login: "friend" });
+  fakeSignIn({ login: "friend" });
 
   assert.deepEqual(await connectGithub(), { login: "friend", repo: null });
-  assert.equal(store["dojang.github"].repo, null);
+  assert.equal(store.local["dojang.github"].repo, null);
 });
 
 test("저장소 권한이 빠진 토큰이면 연결하지 않는다", async () => {
   const store = fakeStorage({});
-  fakeSignIn(store, { scopes: "user:email, repo:status" });
+  fakeSignIn({ scopes: "user:email, repo:status" });
 
   await assert.rejects(connectGithub(), /권한을 받지 못했습니다/);
-  assert.equal(store["dojang.github"], undefined);
+  assert.equal(store.local["dojang.github"], undefined);
 });
 
 test("GitHub 토큰이 응답에 없으면 연결하지 않는다", async () => {
   const store = fakeStorage({});
-  fakeSignIn(store, { providerToken: null });
+  fakeSignIn({ providerToken: null });
 
   await assert.rejects(connectGithub(), /GitHub 권한을 받지 못했습니다/);
-  assert.equal(store["dojang.github"], undefined);
+  assert.equal(store.local["dojang.github"], undefined);
 });
 
 /**
@@ -443,6 +457,7 @@ test("카드에 주는 상태에는 토큰이 없다", async () => {
 
   assert.deepEqual(await githubState(), {
     connected: true,
+    githubLogin: "yeseul",
     repo: "yeseul/algo",
     url: "https://github.com/yeseul/algo",
   });
@@ -452,7 +467,7 @@ test("카드에 주는 상태에는 토큰이 없다", async () => {
   assert.equal((await githubState()).repo, "yeseul/algo");
 
   fakeStorage({});
-  assert.deepEqual(await githubState(), { connected: false, repo: null, url: null });
+  assert.deepEqual(await githubState(), { connected: false, githubLogin: null, repo: null, url: null });
 });
 
 test("카드가 고른 저장소는 이름 모양을 다시 보고 정한다", async () => {
@@ -460,7 +475,7 @@ test("카드가 고른 저장소는 이름 모양을 다시 보고 정한다", a
 
   const state = await chooseRepoByName("yeseul/algo.solutions");
   assert.equal(state.repo, "yeseul/algo.solutions");
-  assert.deepEqual(store["dojang.github"].repo, { owner: "yeseul", name: "algo.solutions" });
+  assert.deepEqual(store.local["dojang.github"].repo, { owner: "yeseul", name: "algo.solutions" });
 
   for (const bad of ["", "algo", "a/b/c", "../etc/passwd", "yeseul/algo?x=1", "yeseul /algo"])
     await assert.rejects(chooseRepoByName(bad), /이름을 확인/, bad);
@@ -508,7 +523,7 @@ test("카드에서 만든 저장소를 바로 올릴 곳으로 정한다", async
 
   const state = await createAndChooseRepo("  coding-test ");
   assert.equal(state.repo, "yeseul/coding-test");
-  assert.deepEqual(store["dojang.github"].repo, { owner: "yeseul", name: "coding-test" });
+  assert.deepEqual(store.local["dojang.github"].repo, { owner: "yeseul", name: "coding-test" });
   // 빈 저장소가 되지 않도록 README를 넣어 만듭니다.
   assert.deepEqual(sent, [
     {
@@ -518,4 +533,34 @@ test("카드에서 만든 저장소를 바로 올릴 곳으로 정한다", async
     },
   ]);
   await assert.rejects(createAndChooseRepo("  "), /이름을 적어/);
+});
+
+test("이전 버전의 토큰은 확장 세션으로 옮기고 저장소 선택은 그대로 읽는다", async () => {
+  const previous = { accessToken: "access", refreshToken: "refresh" };
+  const store = fakeStorage({
+    "dojang.github": { token: "t", login: "yeseul", repo: REPO },
+    "dojang.session": previous,
+  }, { legacy: true });
+  await protectStorage();
+  await protectStorage();
+  assert.deepEqual(store.local, { "dojang.github": { login: "yeseul", repo: REPO } });
+  assert.deepEqual(store.session, {
+    "dojang.github": { token: "t", login: "yeseul" },
+    "dojang.session": previous,
+  });
+});
+
+test("커밋과 도장이 동시에 세션을 읽어도 만료 토큰을 한 번만 갱신한다", async () => {
+  fakeStorage({});
+  await chrome.storage.session.set({
+    "dojang.session": { accessToken: "old", refreshToken: "refresh", expiresAt: 0 },
+  });
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests += 1;
+    return Response.json({ access_token: "new", refresh_token: "new-refresh", expires_in: 3600 });
+  };
+  const sessions = await Promise.all([getSession(), getSession()]);
+  assert.deepEqual(sessions.map(({ accessToken }) => accessToken), ["new", "new"]);
+  assert.equal(requests, 1);
 });

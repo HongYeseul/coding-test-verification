@@ -47,7 +47,6 @@ header {
 }
 
 .update-strip {
-  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
@@ -60,6 +59,10 @@ header {
   color: var(--brand);
   font-size: 13px;
   text-decoration: none;
+}
+
+.update-strip:not([hidden]) {
+  display: flex;
 }
 
 .update-strip span {
@@ -152,10 +155,13 @@ button:disabled {
 }
 
 .profile-link {
-  display: inline-block;
   color: var(--brand);
   font-size: 13px;
   text-decoration: none;
+}
+
+.profile-link:not([hidden]) {
+  display: inline-block;
 }
 
 .profile-link:hover {
@@ -195,4 +201,24 @@ button:disabled {
 
 #status.error {
   color: light-dark(#ab3a31, #efa19a);
+}
+
+.recording-details {
+  margin: 12px 0 8px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.recording-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recording-toggle input {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--brand);
 }

@@ -26,6 +26,7 @@ function page({ missingTitle = false, missingBody = false, brokenBody = false } 
   const link = { textContent: "1. Two Sum", closest: () => panel };
   const window = {
     dojangConnected: () => true,
+    dojangRecording: { accept: async () => ({ destination: "github" }) },
     addEventListener: (name, listener) => { if (name === "dojang:leetcode-accepted") accepted = listener; },
     dojangCard: (input) => cards.push(input),
     location: { href: "https://leetcode.com/problems/two-sum/description/" },
@@ -45,9 +46,9 @@ function page({ missingTitle = false, missingBody = false, brokenBody = false } 
   };
 }
 
-test("정답 제출이면 해당 문제 패널의 본문만 카드에 넘긴다", () => {
+test("정답 제출이면 해당 문제 패널의 본문만 카드에 넘긴다", async () => {
   const tab = page();
-  tab.accept();
+  await tab.accept();
   assert.equal(tab.cards.length, 1);
   const result = JSON.parse(JSON.stringify(tab.cards[0]));
   assert.equal(result.problemUrl, "https://leetcode.com/problems/two-sum");
@@ -62,10 +63,10 @@ test("정답 제출이면 해당 문제 패널의 본문만 카드에 넘긴다"
   assert.deepEqual(tab.queried, ['[class*="text-difficulty-"]', '[data-track-load="description_content"]']);
 });
 
-test("본문이 없거나 읽기에 실패해도 정답 코드와 제목은 남긴다", () => {
+test("본문이 없거나 읽기에 실패해도 정답 코드와 제목은 남긴다", async () => {
   for (const options of [{ missingTitle: true }, { missingBody: true }, { brokenBody: true }]) {
     const tab = page(options);
-    tab.accept();
+    await tab.accept();
     assert.equal(tab.cards.length, 1);
     assert.equal(tab.cards[0].statement, null);
     assert.equal(tab.cards[0].code, "int x;");

@@ -37,13 +37,17 @@
   const POLL_MS = 1000;
   const PASS_WORDS = ["정답입니다"];
   const FAIL_WORDS = ["실패", "오답", "런타임 에러", "시간 초과"];
-  let registeredCode = "";
-  let submission = null;
+  let attempt = null;
+  const recording = window.dojangRecording;
 
   // 같은 탭에 이 파일이 두 번 들어올 수 있습니다. 설치하는 순간 막 열리던 탭에는
   // 크롬이 넣은 것과 background가 넣은 것이 함께 돕니다. 늦게 온 쪽만 남깁니다.
   const owner = {};
   window.dojangProgrammers = owner;
+  recording.watchSubmit((target) => {
+    if (window.dojangProgrammers !== owner || visibleModal()) return;
+    attempt = { target, recordKey: crypto.randomUUID(), sentAt: Date.now() };
+  });
 
   /**
    * 지금 화면에 떠 있는 결과 모달만 돌려줍니다.
@@ -59,12 +63,11 @@
     return null;
   }
 
-  function passed(modal) {
+  function verdict(modal) {
     const title = modal.querySelector(".modal-title, .modal-header h4, h4");
     const text = title?.textContent?.trim() ?? "";
-    if (!text) return false;
-    if (FAIL_WORDS.some((word) => text.includes(word))) return false;
-    return PASS_WORDS.some((word) => text.includes(word));
+    if (FAIL_WORDS.some((word) => text.includes(word))) return "failed";
+    return PASS_WORDS.some((word) => text.includes(word)) ? "accepted" : null;
   }
 
   /** 제출 직후라 CodeMirror와 같은 값입니다. */
@@ -152,7 +155,7 @@
     return `https://${host}${window.location.pathname.replace(/\/+$/, "")}`;
   }
 
-  const timer = setInterval(() => {
+  const timer = setInterval(async () => {
     // 확장이 바뀌어 끊겼거나 새로 들어온 쪽이 뒤를 이었으면 물러납니다.
     // 떠 있던 카드는 물러나는 쪽에 묶여 있으니 치웁니다. 뒤를 이은 쪽이 다시 띄웁니다.
     if (window.dojangProgrammers !== owner || !window.dojangConnected()) {
@@ -160,21 +163,28 @@
       if (!window.dojangCardShowingResult()) window.dojangCardRemove();
       return;
     }
+    if (!recording.enabled() || !attempt || Date.now() - attempt.sentAt > 5 * 60_000) {
+      attempt = null;
+      return;
+    }
     const modal = visibleModal();
-    if (!modal || !passed(modal)) {
-      submission = null;
+    if (!modal) {
       // 모달이 닫히면 카드도 함께 치웁니다. 결과를 보여주는 중이면 그대로 둡니다.
       if (!window.dojangCardShowingResult()) window.dojangCardRemove();
       return;
     }
+    const outcome = verdict(modal);
+    if (!outcome) return;
+    const result = attempt;
+    attempt = null;
+    if (outcome !== "accepted") return;
     const code = submittedCode();
-    if (!code || code === registeredCode) return;
+    if (!code) return;
     const url = problemUrl();
     const language = submittedLanguage();
-    const key = JSON.stringify([url, language, code]);
-    // 같은 채점 결과로 카드가 다시 떠도 도장은 한 번만 남깁니다.
-    if (submission?.key !== key) submission = { key, recordKey: crypto.randomUUID() };
-    const { catalog, statement } = problemStatement(`${url}\n${code}`);
+    const target = await result.target;
+    if (!target || !recording.enabled()) return;
+    const { catalog, statement } = target.destination === "proof" ? {} : problemStatement(`${url}\n${code}`);
     window.dojangCard({
       title: problemTitle(),
       code,
@@ -184,12 +194,8 @@
       grading: { cells: passedCells() },
       catalog,
       statement,
-      recordKey: submission.recordKey,
-      // 모달 안에 있어야 저장소 선택과 이름 입력의 포커스가 유지됩니다.
-      mount: modal,
-      onStamped: () => {
-        registeredCode = code;
-      },
+      recordKey: result.recordKey,
+      target,
     });
   }, POLL_MS);
 })();

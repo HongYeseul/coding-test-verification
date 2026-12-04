@@ -35,8 +35,12 @@
           <button id="create-button" type="button">공개 저장소로 만들기</button>
         </div>
       </div>
-      <a id="profile-link" target="_blank" rel="noopener" hidden>내 도장 기록 ↗</a>
       <a id="profile-link" class="profile-link" target="_blank" rel="noopener" hidden>내 활동 기록 ↗</a>
+      <p id="recording-details" class="recording-details"></p>
+      <label class="recording-toggle">
+        <input id="recording" type="checkbox" aria-describedby="recording-details" />
+        자동 기록 켜기
+      </label>
     </section>
     <p id="status" role="status" aria-live="polite" hidden></p>
     <footer class="popup-footer">

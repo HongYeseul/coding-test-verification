@@ -34,7 +34,8 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
   const cards = [];
   let ticks = [];
   let treeCalls = 0;
-  let modalVisible = true;
+  let modalVisible = false;
+  let submit;
 
   const modal = {
     classList: { contains: (name) => name === "show" && modalVisible },
@@ -57,6 +58,7 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
       href: "https://school.programmers.co.kr/learn/courses/30/lessons/42889",
     },
     dojangConnected: () => true,
+    dojangRecording: { enabled: () => true, watchSubmit: (listener) => { submit = listener; } },
     dojangCardShowingResult: () => false,
     dojangCardRemove: () => {},
     dojangCard: (args) => cards.push(args),
@@ -96,14 +98,20 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
     get treeCalls() {
       return treeCalls;
     },
-    tick: () => ticks.forEach((callback) => callback()),
+    tick: () => Promise.all(ticks.map((callback) => callback())),
+    grade: () => {
+      modalVisible = false;
+      submit(Promise.resolve({ destination: "github" }));
+      modalVisible = true;
+    },
     setModalVisible: (visible) => { modalVisible = visible; },
   };
 }
 
-test("연습 문제면 카드에 분류와 설명 트리를 넘긴다", () => {
+test("연습 문제면 카드에 분류와 설명 트리를 넘긴다", async () => {
   const page = run();
-  page.tick();
+  page.grade();
+  await page.tick();
 
   assert.equal(page.cards.length, 1);
   const [card] = page.cards;
@@ -118,10 +126,11 @@ test("연습 문제면 카드에 분류와 설명 트리를 넘긴다", () => {
   assert.equal(card.level, "1");
 });
 
-test("분류가 코딩테스트 연습이 아니면 설명 영역을 읽지 않는다", () => {
+test("분류가 코딩테스트 연습이 아니면 설명 영역을 읽지 않는다", async () => {
   for (const catalog of ["기업 과제관", "탑프로그래머스", ""]) {
     const page = run({ catalog });
-    page.tick();
+    page.grade();
+    await page.tick();
 
     assert.equal(page.cards.length, 1, catalog);
     assert.equal(page.cards[0].statement, null, catalog);
@@ -131,43 +140,40 @@ test("분류가 코딩테스트 연습이 아니면 설명 영역을 읽지 않�
   }
 });
 
-test("같은 제출을 다시 봐도 화면은 한 번만 읽는다", () => {
+test("같은 제출을 다시 봐도 화면은 한 번만 읽는다", async () => {
   const page = run();
-  page.tick();
-  page.tick();
-  page.tick();
+  page.grade();
+  await page.tick();
+  await page.tick();
+  await page.tick();
 
-  // 카드를 누르기 전까지 1초마다 같은 제출을 봅니다. 그때마다 설명을 다시 뜨지 않습니다.
+
   assert.equal(page.treeCalls, 1);
   assert.equal(page.queried.filter((selector) => selector === AREA_SELECTOR).length, 1);
-  assert.equal(page.cards.length, 3);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(page.cards[2].statement)),
-    JSON.parse(JSON.stringify(page.cards[0].statement)),
-  );
+  assert.equal(page.cards.length, 1);
 });
 
-test("같은 채점 결과가 다시 보여도 기록 키를 유지하고 다음 채점은 새 키를 쓴다", () => {
+test("제출로 연결되지 않은 결과를 읽지 않고 새 제출마다 기록 키를 만든다", async () => {
   const page = run();
-  page.tick();
-  page.tick();
-
-  assert.ok(page.cards[0].recordKey);
-  assert.equal(page.cards[1].recordKey, page.cards[0].recordKey);
-
-  page.setModalVisible(false);
-  page.tick();
   page.setModalVisible(true);
-  page.tick();
-  assert.notEqual(page.cards[2].recordKey, page.cards[0].recordKey);
+  await page.tick();
+  assert.deepEqual(page.queried, []);
+
+  page.grade();
+  await page.tick();
+  page.grade();
+  await page.tick();
+  assert.ok(page.cards[0].recordKey);
+  assert.notEqual(page.cards[1].recordKey, page.cards[0].recordKey);
 });
 
-test("설명을 읽다 실패해도 카드는 뜬다", () => {
+test("설명을 읽다 실패해도 카드는 뜬다", async () => {
   const page = run({ breakTree: true });
-  page.tick();
-  page.tick();
+  page.grade();
+  await page.tick();
+  await page.tick();
 
-  assert.equal(page.cards.length, 2);
+  assert.equal(page.cards.length, 1);
   assert.equal(page.cards[0].statement, null);
   assert.equal(page.cards[0].title, "실패율");
   assert.equal(page.cards[0].code, CODE);

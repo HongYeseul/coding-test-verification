@@ -3,13 +3,16 @@
   if (window.dojangBaekjoonWatching) return;
   window.dojangBaekjoonWatching = true;
 
-  const PROBLEM_KEY = "dojang.baekjoon.problem";
-  const PENDING_KEY = "dojang.baekjoon.pending";
+  const recording = window.dojangRecording;
   const SUBMIT_TIMEOUT = 2 * 60_000;
   const MAX_WAIT = 20 * 60_000;
 
-  const read = (key) => JSON.parse(sessionStorage.getItem(key));
-  const save = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
+  try {
+    sessionStorage.removeItem("dojang.baekjoon.problem");
+    sessionStorage.removeItem("dojang.baekjoon.pending");
+  } catch {
+    // 이전 버전에서 남긴 값은 페이지 저장소에 접근할 수 있을 때 지웁니다.
+  }
   const profile = () => document.querySelector("a.username[href^='/user/']")?.getAttribute("href");
   const text = (element) => element?.textContent.trim() ?? "";
 
@@ -31,7 +34,9 @@
         ? { tag: "pre", kids: [content.textContent] }
         : tree);
     }
-    save(PROBLEM_KEY, { id, title, statement: parts.length ? { tag: "div", kids: parts } : null });
+    void recording.request({ type: "boj-problem", problem: {
+      id, title: title.slice(0, 160), statement: parts.length ? { tag: "div", kids: parts } : null,
+    } });
   }
 
   function watchSubmit(id) {
@@ -40,29 +45,20 @@
 
     let clickedAt = null;
     form.addEventListener("click", (event) => {
-      if (!event.isTrusted || !event.target.closest("#submit_button")) return;
+      if (!recording.enabled() || !event.isTrusted || !event.target.closest("#submit_button")) return;
       // 백준은 제출 버튼을 누른 뒤 보안 확인을 마치고 양식을 전송할 수 있습니다.
       clickedAt = Date.now();
     }, true);
     form.addEventListener("formdata", (event) => {
       const click = clickedAt;
       clickedAt = null;
-      if (click === null || Date.now() - click > SUBMIT_TIMEOUT) return;
+      if (!recording.enabled() || click === null || Date.now() - click > SUBMIT_TIMEOUT) return;
       const code = event.formData.get("source");
       const language = text(form.querySelector("#language option:checked"));
       const user = profile();
       if (typeof code !== "string" || !code.trim() || !language || !user) return;
 
-      // CodeMirror가 양식에 반영한 제출 코드만 보관합니다. 상태 화면까지 같은 탭에서 이어집니다.
-      try {
-        const problem = read(PROBLEM_KEY);
-        save(PENDING_KEY, {
-          id, user, code, language, sentAt: Date.now(), recordKey: crypto.randomUUID(),
-          problem: problem?.id === id ? problem : null,
-        });
-      } catch {
-        // 저장 공간을 쓸 수 없더라도 백준 제출은 진행됩니다.
-      }
+      void recording.request({ type: "boj-submit", id, user, code, language, sentAt: Date.now() });
     });
   }
 
@@ -94,20 +90,23 @@
 
     const observer = new MutationObserver(check);
     const timeout = setTimeout(finish, Math.max(0, pending.sentAt + MAX_WAIT - Date.now()));
+    let finished = false;
 
     function finish() {
+      finished = true;
       observer.disconnect();
       clearTimeout(timeout);
-      if (read(PENDING_KEY)?.recordKey === pending.recordKey) sessionStorage.removeItem(PENDING_KEY);
+      void recording.request({ type: "boj-finish", recordKey: pending.recordKey });
     }
 
     function check() {
-      if (!window.dojangConnected() || read(PENDING_KEY)?.recordKey !== pending.recordKey) return finish();
+      if (finished) return;
+      if (!window.dojangConnected() || !recording.enabled()) return finish();
       if (!solutionId) {
         const rows = [...table.querySelectorAll("tbody tr[id^='solution-']")].filter(matches);
         if (rows.length !== 1) return;
         solutionId = rows[0].id;
-        save(PENDING_KEY, { ...pending, solutionId });
+        void recording.request({ type: "boj-match", solutionId, recordKey: pending.recordKey });
       }
       const row = document.getElementById(solutionId);
       const result = row?.querySelector(".result-text");
@@ -131,6 +130,7 @@
         },
         statement: pending.problem?.statement,
         recordKey: pending.recordKey,
+        target: pending.target,
       });
     }
 
@@ -140,15 +140,21 @@
 
   const problemId = location.pathname.match(/^\/problem\/(\d+)\/?$/)?.[1];
   const submitId = location.pathname.match(/^\/submit\/(\d+)\/?$/)?.[1];
-  try {
-    if (problemId) rememberProblem(problemId);
-    else if (submitId && !new URLSearchParams(location.search).has("contest_id")) watchSubmit(submitId);
-    else if (location.pathname === "/status") {
-      const pending = read(PENDING_KEY);
-      if (pending && Date.now() - pending.sentAt < MAX_WAIT) watchResult(pending);
-      else sessionStorage.removeItem(PENDING_KEY);
-    }
-  } catch {
-    // 페이지 저장소가 차단되면 백준 동작만 그대로 이어집니다.
+  if (problemId) {
+    const cache = async () => {
+      if (!recording.enabled()) return;
+      const { target } = await recording.request({ type: "capture-target" });
+      if (target && target.destination !== "proof" && recording.enabled()) rememberProblem(problemId);
+    };
+    void recording.ready.then(cache);
+    window.addEventListener("dojang:recording-changed", cache);
+  } else if (submitId && !new URLSearchParams(location.search).has("contest_id")) {
+    watchSubmit(submitId);
+  } else if (location.pathname === "/status") {
+    void recording.ready.then(async (enabled) => {
+      if (!enabled) return;
+      const { pending } = await recording.request({ type: "boj-pending" });
+      if (pending) watchResult(pending);
+    });
   }
 })();

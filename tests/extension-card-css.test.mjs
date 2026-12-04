@@ -20,10 +20,10 @@ const CSS = readFileSync(
   "utf8",
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** card.js가 단추에 붙이는 클래스입니다. `el("button", …)`과 저장소 줄의 `button(…)`을 모두 봅니다. */
+/** card.js가 단추에 붙이는 클래스입니다. `el("button", …)`으로 만든 단추의 클래스를 확인합니다. */
 function buttonClasses() {
   const found = new Set();
-  for (const match of CARD.matchAll(/(?:el\("button",\s*|button\()"(dojang-[a-z-]+)"/g))
+  for (const match of CARD.matchAll(/el\(\s*"button",\s*"(dojang-[a-z-]+)"/g))
     found.add(match[1]);
   return [...found].sort();
 }
@@ -37,12 +37,9 @@ function selectors() {
 
 test("카드가 만드는 단추는 모두 .dojang-card 아래에서 모양을 정한다", () => {
   const classes = buttonClasses();
-  // 닫기, 도장 찍기, 저장소 줄의 작은 단추와 글자 단추, 다시 올리기·저장소 만들기입니다.
   assert.deepEqual(classes, [
     "dojang-close",
     "dojang-secondary",
-    "dojang-small",
-    "dojang-text",
   ]);
   for (const name of classes) {
     const rules = selectors().filter((selector) =>

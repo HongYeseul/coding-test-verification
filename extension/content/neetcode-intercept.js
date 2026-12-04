@@ -24,9 +24,7 @@
  * 그 기본값이 XHR이라, 실제로 제출이 나가는 길은 XHR입니다(라이브에서 확인).
  * fetch 쪽은 HttpClient가 withFetch()로 바뀌어도 카드가 계속 뜨게 하는 대비입니다.
  *
- * 알아둘 것: 이 이벤트는 페이지도 흉내 낼 수 있습니다. MAIN world와 격리된 세계
- * 사이에는 이 방법뿐이라 막을 수 없습니다. 다만 이벤트가 하는 일은 카드를 띄우는
- * 것까지고, 실제로 남는 것은 사용자가 도장 찍기를 눌러야 생깁니다.
+ * 격리된 영역에서 실제 제출 버튼 클릭을 확인한 뒤에만 이 요청을 읽습니다.
  */
 (function () {
   // 설치하거나 새 버전으로 바꿀 때 background가 이미 열린 탭에 이 파일을 다시 넣습니다.
@@ -37,15 +35,26 @@
 
   const SUBMIT_PATH = "/api/executeCodeFunctionHttp";
 
-  function isSubmit(url) {
-    return typeof url === "string" && url.includes(SUBMIT_PATH);
+  function submitted(url, method, body) {
+    try {
+      if (!url || method?.toUpperCase() !== "POST" || typeof body !== "string") return null;
+      const endpoint = new URL(url, window.location.href);
+      if (endpoint.origin !== "https://neetcode.io" || endpoint.pathname !== SUBMIT_PATH) return null;
+      const id = window.location.pathname.match(/^\/problems\/([a-z0-9][a-z0-9-]*)(?:\/|$)/)?.[1];
+      const attemptId = id && window.dojangTakeSubmission(id);
+      if (!attemptId) return null;
+      const { problemId, rawCode, lang } = JSON.parse(body)?.data ?? {};
+      if (problemId === id && typeof rawCode === "string" && rawCode.trim())
+        return { attemptId, problemId, code: rawCode, language: lang ?? "" };
+    } catch {
+      // 페이지의 요청은 그대로 둡니다.
+    }
+    return null;
   }
 
   /** 보낸 코드와 받은 판정을 맞춰 보고, 정답일 때만 알립니다. */
-  function announce(sentBody, received) {
+  function announce(submission, received) {
     if (received?.data?.status?.description !== "Accepted") return;
-    const { problemId, rawCode, lang } = JSON.parse(sentBody)?.data ?? {};
-    if (!problemId || !rawCode) return;
     // 통과한 테스트 수는 커밋 메시지에 `34/34 통과`로 남습니다. 시간·메모리는 응답에 없습니다.
     const { test_case_count: total, correct_test_case_count: passed } =
       received.data;
@@ -53,9 +62,7 @@
       new CustomEvent("dojang:neetcode-accepted", {
         // 언어는 저장소에 올릴 파일 확장자만 정합니다.
         detail: {
-          problemId,
-          code: rawCode,
-          language: lang ?? "",
+          ...submission,
           grading: { passed, total },
         },
       }),
@@ -79,16 +86,17 @@
 
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     // send에서 주소를 알 수 없어 여기서 들고 있습니다.
-    this.dojangUrl = url;
+    this.dojangRequest = { url, method: String(method) };
     return open.call(this, method, url, ...rest);
   };
 
   XMLHttpRequest.prototype.send = function (body) {
     try {
-      if (isSubmit(this.dojangUrl) && typeof body === "string") {
+      const submission = submitted(this.dojangRequest?.url, this.dojangRequest?.method, body);
+      if (submission) {
         this.addEventListener("load", () => {
           try {
-            announce(body, readResponse(this));
+            if (this.status >= 200 && this.status < 300) announce(submission, readResponse(this));
           } catch {
             // 엿보다 실패해도 페이지는 그대로 돌아야 합니다. 카드가 안 뜰 뿐입니다.
           }
@@ -103,18 +111,17 @@
   const originalFetch = window.fetch;
 
   window.fetch = async function (...args) {
+    const [resource, options] = args;
+    const url = typeof resource === "string" ? resource : resource?.url;
+    const submission = submitted(url, options?.method ?? resource?.method ?? "GET", options?.body);
     const response = await originalFetch.apply(this, args);
     try {
-      const [resource, options] = args;
-      const url = typeof resource === "string" ? resource : resource?.url;
-      // 요청 본문은 이미 문자열로 넘어와 있어 응답과 달리 소비할 것이 없습니다.
-      const sent = typeof options?.body === "string" ? options.body : "";
-      if (isSubmit(url) && sent) {
+      if (submission && response.ok) {
         // 응답은 페이지도 읽어야 하므로 사본을 씁니다.
         response
           .clone()
           .json()
-          .then((received) => announce(sent, received))
+          .then((received) => announce(submission, received))
           .catch(() => {});
       }
     } catch {

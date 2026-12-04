@@ -10,16 +10,104 @@ import {
 } from "./github.js";
 import { injectIntoOpenTabs } from "./inject.js";
 import { readable } from "./errors.js";
-import { chooseDestination, connectProof, proofState, submitProof } from "./proofs.js";
+import { chooseDestination, connectProof, proofState, recordingConsent, setRecording, submitProof } from "./proofs.js";
+import { baekjoonPending, clearBaekjoonPending, clearBaekjoonTab } from "./baekjoon-pending.js";
+import { protectStorage } from "./storage.js";
+
+const storageReady = protectStorage().catch(() => false);
+async function accountState() {
+  const [github, proof] = await Promise.all([githubState(), proofState()]);
+  return { ...github, ...proof };
+}
+
+async function captureTarget() {
+  const consent = await recordingConsent();
+  if (!consent) return null;
+  const { destination, githubLogin, connected, repo, proofUserId } = await accountState();
+  if (destination !== "proof" && (!connected || !repo || !githubLogin)) return null;
+  if (destination !== "github" && !proofUserId) return null;
+  return { consent, destination, githubLogin, repo, proofUserId };
+}
+
+async function requireTarget(target, action) {
+  const consent = await recordingConsent();
+  const current = await accountState();
+  if (!consent || target?.consent !== consent || target.destination !== current.destination ||
+      current.destination === (action === "github" ? "proof" : "github") ||
+      (action === "github" && (target.repo !== current.repo || target.githubLogin !== current.githubLogin)) ||
+      (action === "proof" && current.proofUserId && target.proofUserId !== current.proofUserId)) {
+    throw new Error("자동 기록 설정이나 계정이 바뀌었습니다. 팝업을 확인하고 다시 제출해주세요.");
+  }
+  if (action === "proof" && !current.proofUserId)
+    throw Object.assign(new Error("도장 계정으로 다시 로그인해주세요."), { reconnect: true });
+}
+
+const BOJ = ["acmicpc.net", "www.acmicpc.net"];
+const PROBLEMS = /^\/problems\/([a-z0-9][a-z0-9-]*)(?:\/.*)?$/;
+function readUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.port && !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function page(sender) {
+  if (!Number.isInteger(sender.tab?.id) || sender.frameId !== 0) return null;
+  const url = readUrl(sender.url);
+  if (!url) return null;
+  const { hostname, pathname } = url;
+  if (BOJ.includes(hostname)) {
+    if (url.searchParams.has("contest_id")) return null;
+    const problem = pathname.match(/^\/(problem|submit)\/(\d+)\/?$/);
+    if (problem) return { hostname: "acmicpc.net", kind: problem[1], id: problem[2] };
+    if (pathname === "/status" && url.searchParams.get("from_mine") === "1") {
+      const id = url.searchParams.get("problem_id");
+      if (/^\d+$/.test(id ?? "")) return { hostname: "acmicpc.net", kind: "status", id };
+    }
+  }
+  if (hostname === "school.programmers.co.kr") {
+    const id = pathname.match(/^\/learn\/courses\/30\/lessons\/(\d+)\/?$/)?.[1];
+    if (id) return { hostname, id };
+  }
+  if (hostname === "leetcode.com" || hostname === "neetcode.io") {
+    const id = pathname.match(PROBLEMS)?.[1];
+    if (id) return { hostname, id };
+    return { hostname };
+  }
+  return null;
+}
+
+function matchesProblem(source, value) {
+  const url = readUrl(value);
+  if (!url || url.hostname !== source.hostname || !source.id || url.search || url.hash) return false;
+  if (source.hostname === "acmicpc.net") return source.kind === "status" && url.pathname === `/problem/${source.id}`;
+  if (source.hostname === "school.programmers.co.kr") return url.pathname === `/learn/courses/30/lessons/${source.id}`;
+  return url.pathname === `/problems/${source.id}`;
+}
+
+const validText = (value, limit) => typeof value === "string" && value.length <= limit && Boolean(value.trim());
+const validCode = (value) => validText(value, 512_000);
+const validKey = (value) => typeof value === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const bojKinds = new Map([
+  ["boj-problem", "problem"], ["boj-submit", "submit"], ["boj-pending", "status"],
+  ["boj-match", "status"], ["boj-finish", "status"],
+]);
 
 chrome.runtime.onInstalled.addListener((details) => {
   void injectIntoOpenTabs(details);
 });
+chrome.tabs.onRemoved.addListener((tabId) => void clearBaekjoonTab(tabId).catch(() => {}));
 
 // 여러 탭에서 동시에 정답이 나와도 같은 저장소의 커밋을 순서대로 올립니다.
 let uploads = Promise.resolve();
 function enqueueUpload(input) {
-  const pending = uploads.then(() => uploadSolution(input));
+  const pending = uploads.then(async () => {
+    await requireTarget(input.target, "github");
+    return uploadSolution(input);
+  });
   uploads = pending.catch(() => {});
   return pending;
 }
@@ -37,6 +125,7 @@ const TASKS = new Map([
         await chooseDestination({ destination });
         await signOut();
         await disconnectGithub();
+        await clearBaekjoonPending();
         return githubState();
       },
       fallback: "로그아웃하지 못했습니다.",
@@ -49,10 +138,10 @@ const TASKS = new Map([
   [
     "github-state",
     {
-      run: async () => {
-        const [github, proof] = await Promise.all([githubState(), proofState()]);
-        return { ...github, ...proof };
-      },
+      run: async () => ({
+        ...await accountState(),
+        recordingEnabled: Boolean(await recordingConsent()),
+      }),
       fallback: "GitHub 연결 상태를 읽지 못했습니다.",
     },
   ],
@@ -65,8 +154,24 @@ const TASKS = new Map([
     { run: chooseDestination, fallback: "도장 찍기 설정을 저장하지 못했습니다." },
   ],
   [
+    "set-recording",
+    { run: async (message) => {
+      const result = await setRecording(message);
+      if (!result.enabled) await clearBaekjoonPending();
+      const urls = chrome.runtime.getManifest().content_scripts.flatMap((script) => script.matches);
+      const tabs = await chrome.tabs.query({ url: [...new Set(urls)] }).catch(() => []);
+      await Promise.allSettled(tabs.map(({ id }) => chrome.tabs.sendMessage(id, {
+        type: "recording-changed", enabled: result.enabled,
+      })));
+      return result;
+    }, fallback: "자동 기록 설정을 저장하지 못했습니다." },
+  ],
+  [
     "submit-proof",
-    { run: submitProof, fallback: "도장을 찍지 못했습니다." },
+    { run: async (input) => {
+      await requireTarget(input.target, "proof");
+      return submitProof({ ...input, expectedUserId: input.target.proofUserId });
+    }, fallback: "도장을 찍지 못했습니다." },
   ],
   [
     "list-repos",
@@ -88,12 +193,53 @@ const TASKS = new Map([
   ],
 ]);
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  const task = TASKS.get(message?.type);
+const popupOnly = new Set(["github-state", "disconnect-github", "choose-destination", "set-recording", "choose-repo", "create-repo", "list-repos"]);
+const contentOnly = new Set(["push-code", "submit-proof"]);
+
+function messageTask(message, sender) {
+  const type = message?.type;
+  if (sender.id !== chrome.runtime.id) return null;
+  const popup = sender.url === chrome.runtime.getURL("popup.html") && !sender.tab;
+  if (popup) return contentOnly.has(type) ? null : TASKS.get(type);
+  const source = page(sender);
+  if (!source || popupOnly.has(type)) return null;
+  if (type === "capture-enabled") return { run: async () => ({ enabled: Boolean(await recordingConsent()) }) };
+  if (type === "capture-target" && source.id) return { run: async () => ({ target: await captureTarget() }) };
+  if (bojKinds.has(type)) {
+    if (source.hostname !== "acmicpc.net" || bojKinds.get(type) !== source.kind) return null;
+    if (type === "boj-problem" && (message.problem?.id !== source.id || !validText(message.problem?.title, 160))) return null;
+    if (type === "boj-submit" && (message.id !== source.id || !validText(message.user, 100) ||
+        !validCode(message.code) || !validText(message.language, 100) || !Number.isFinite(message.sentAt) ||
+        Math.abs(Date.now() - message.sentAt) > 60_000)) return null;
+    if (type === "boj-match" && (!validKey(message.recordKey) || !/^solution-\d+$/.test(message.solutionId))) return null;
+    if (type === "boj-finish" && !validKey(message.recordKey)) return null;
+    return { run: async () => {
+      if (!(await recordingConsent()) && type !== "boj-finish") return {};
+      if (type === "boj-problem" && (await proofState()).destination === "proof") return {};
+      return baekjoonPending(type, message, sender.tab.id, captureTarget, source.id);
+    } };
+  }
+  if (!source.id) return null;
+  if (contentOnly.has(type) && (!matchesProblem(source, message.problemUrl) || !validCode(message.code) ||
+      !validText(message.title, 160) || (type === "submit-proof" && !validKey(message.recordKey)))) return null;
+  if (type === "connect-github" || type === "connect-proof") {
+    return { run: async (input) => {
+      if (!(await recordingConsent())) throw new Error("팝업에서 자동 기록을 켜주세요.");
+      return TASKS.get(type).run(input);
+    }, fallback: TASKS.get(type).fallback };
+  }
+  return TASKS.get(type);
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const task = messageTask(message, sender);
   if (!task) return false;
-  task.run(message).then(sendResponse, (error) =>
+  storageReady.then((ready) => {
+    if (ready === false) throw new Error("확장 프로그램의 저장소를 열지 못했습니다.");
+    return task.run(message);
+  }).then(sendResponse, (error) =>
     sendResponse({
-      error: readable(error, task.fallback),
+      error: readable(error, task.fallback ?? "자동 기록을 처리하지 못했습니다."),
       // 저장소 연결이 풀려 못 했으면 카드가 ‘GitHub 다시 연결’을 띄웁니다.
       ...(error?.reconnect ? { reconnect: true } : {}),
     }),

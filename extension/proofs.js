@@ -3,6 +3,7 @@ import { CONFIG } from "./config.js";
 import { disconnectGithub, getGithub } from "./github.js";
 
 const DESTINATION_KEY = "dojang.destination";
+const RECORDING_KEY = "dojang.recording";
 const OLD_GROUP_KEY = "dojang.proofGroup";
 const DESTINATIONS = ["github", "proof", "both"];
 
@@ -12,6 +13,16 @@ async function destination() {
   const previous = stored[OLD_GROUP_KEY];
   const github = previous ? await getGithub() : null;
   return github && previous.login === github.login ? "both" : "github";
+}
+
+export async function recordingConsent() {
+  return (await chrome.storage.local.get(RECORDING_KEY))[RECORDING_KEY] ?? null;
+}
+
+export async function setRecording({ enabled }) {
+  if (typeof enabled !== "boolean") throw new Error("자동 기록 설정을 확인해주세요.");
+  await chrome.storage.local.set({ [RECORDING_KEY]: enabled ? crypto.randomUUID() : null });
+  return { enabled };
 }
 
 export async function proofState() {
@@ -42,7 +53,7 @@ export async function submitProof({ expectedUserId, recordKey, title, problemUrl
   const session = await getSession();
   if (!session)
     throw Object.assign(new Error("로그인이 필요합니다."), { reconnect: true });
-  if (expectedUserId && expectedUserId !== userIdFrom(session.accessToken))
+  if (!expectedUserId || expectedUserId !== userIdFrom(session.accessToken))
     throw new Error("로그인 계정이 바뀌었습니다. 기록을 남길 계정으로 로그인해주세요.");
 
   const response = await fetch(`${CONFIG.siteUrl}/api/proofs`, {

@@ -44,29 +44,45 @@
 
   // 제출 번호 → 그때 보낸 코드. 채점이 끝나면 지웁니다.
   const pending = new Map();
+  const submitting = new Set();
 
-  function pathOf(url) {
+  function requestToWatch(url, method) {
     try {
-      return new URL(url, window.location.href).pathname;
+      if (!url) return null;
+      const target = new URL(url, window.location.href);
+      if (target.origin !== "https://leetcode.com") return null;
+      if (method.toUpperCase() === "POST") {
+        const slug = target.pathname.match(SUBMIT)?.[1];
+        const attemptId = slug && window.dojangTakeSubmission(slug);
+        if (attemptId) return { slug, attemptId };
+      }
+      if (method.toUpperCase() === "GET") {
+        const id = target.pathname.match(CHECK)?.[1];
+        const sent = pending.get(id);
+        if (sent && Date.now() < sent.expires) return { id, waiting: [] };
+        pending.delete(id);
+        if (id && submitting.size) return { id, waiting: [...submitting] };
+      }
     } catch {
-      return "";
+      // 페이지의 요청은 그대로 둡니다.
     }
-  }
-
-  function watched(url) {
-    const path = pathOf(url);
-    return SUBMIT.test(path) || CHECK.test(path);
+    return null;
   }
 
   /** 제출 응답이 오면 번호와 보낸 코드를 짝지어 둡니다. */
-  function onSubmitted(slug, sentBody, received) {
+  function onSubmitted({ slug, attemptId }, sentBody, received) {
     const id = received?.submission_id;
-    if (id == null) return;
+    if (!/^\d+$/.test(String(id))) return;
     const { lang, typed_code: code } = JSON.parse(sentBody) ?? {};
     if (typeof code !== "string" || !code.trim()) return;
+    for (const [number, sent] of pending) {
+      if (Date.now() >= sent.expires) pending.delete(number);
+    }
     pending.set(String(id), {
       slug,
+      attemptId,
       code,
+      expires: Date.now() + 5 * 60_000,
       language: typeof lang === "string" ? lang : "",
     });
   }
@@ -82,6 +98,7 @@
       new CustomEvent("dojang:leetcode-accepted", {
         detail: {
           slug: sent.slug,
+          attemptId: sent.attemptId,
           code: sent.code,
           // 언어는 저장소에 올릴 파일 확장자만 정합니다.
           language: sent.language,
@@ -97,16 +114,25 @@
     );
   }
 
-  /** 요청 하나와 그 응답을 맞춰 봅니다. */
-  function observe(url, sentBody, received) {
-    const path = pathOf(url);
-    const slug = path.match(SUBMIT)?.[1];
-    if (slug) {
-      if (typeof sentBody === "string") onSubmitted(slug, sentBody, received);
-      return;
+  function trackSubmission(request) {
+    if (!request?.slug) return null;
+    let finish;
+    const submitted = new Promise((resolve) => { finish = resolve; });
+    submitting.add(submitted);
+    return () => {
+      submitting.delete(submitted);
+      finish();
+    };
+  }
+
+  async function observe(request, sentBody, read) {
+    if (request.id) {
+      // 사이트가 제출 응답을 읽고 먼저 채점을 요청할 수 있습니다.
+      if (request.waiting.length) await Promise.all(request.waiting);
+      if (pending.has(request.id)) onChecked(request.id, await read());
+    } else if (typeof sentBody === "string") {
+      onSubmitted(request, sentBody, await read());
     }
-    const id = path.match(CHECK)?.[1];
-    if (id) onChecked(id, received);
   }
 
   /** 응답을 읽는 방법이 responseType마다 다릅니다. 'json'일 때 responseText를 건드리면 예외가 납니다. */
@@ -122,45 +148,51 @@
 
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     // send에서 주소를 알 수 없어 여기서 들고 있습니다.
-    this.dojangUrl = String(url);
+    this.dojangRequest = { url: String(url), method: String(method) };
     return open.call(this, method, url, ...rest);
   };
 
   XMLHttpRequest.prototype.send = function (body) {
+    const watched = requestToWatch(this.dojangRequest?.url, this.dojangRequest?.method);
+    const finish = trackSubmission(watched);
     try {
-      if (watched(this.dojangUrl)) {
+      if (watched) {
         this.addEventListener("load", () => {
-          try {
-            observe(this.dojangUrl, body, readResponse(this));
-          } catch {
-            // 엿보다 실패해도 페이지는 그대로 돌아야 합니다. 카드가 안 뜰 뿐입니다.
-          }
-        });
+          if (this.status >= 200 && this.status < 300)
+            void observe(watched, body, () => readResponse(this)).catch(() => {}).finally(() => finish?.());
+          else finish?.();
+        }, { once: true });
+        if (finish) {
+          for (const event of ["abort", "error", "timeout"]) this.addEventListener(event, finish, { once: true });
+        }
       }
-    } catch {
-      // 위와 같습니다.
+      return send.call(this, body);
+    } catch (error) {
+      finish?.();
+      throw error;
     }
-    return send.call(this, body);
   };
 
   const originalFetch = window.fetch;
 
   window.fetch = async function (...args) {
-    const response = await originalFetch.apply(this, args);
+    const [resource, options] = args;
+    const url = typeof resource === "string" ? resource : resource?.url;
+    const watched = requestToWatch(url, options?.method ?? resource?.method ?? "GET");
+    const finish = trackSubmission(watched);
+    let response;
     try {
-      const [resource, options] = args;
-      const url = typeof resource === "string" ? resource : resource?.url;
-      if (url && watched(url)) {
+      response = await originalFetch.apply(this, args);
+      if (watched && response.ok) {
         const sent = typeof options?.body === "string" ? options.body : null;
-        // 응답은 페이지도 읽어야 하므로 사본을 씁니다.
-        response
-          .clone()
-          .json()
-          .then((received) => observe(url, sent, received))
-          .catch(() => {});
+        const copy = response.clone();
+        void observe(watched, sent, () => copy.json()).catch(() => {}).finally(() => finish?.());
+      } else {
+        finish?.();
       }
-    } catch {
-      // 위와 같습니다.
+    } catch (error) {
+      finish?.();
+      if (!response) throw error;
     }
     return response;
   };
