@@ -19,11 +19,13 @@
 
 ## 스토어 소개 문구 초안
 
-도장은 코딩 테스트에서 정답을 맞혔을 때 풀이를 기록해 주는 확장 프로그램입니다. 백준·프로그래머스·LeetCode·NeetCode를 지원합니다.
+코딩 테스트에서 정답을 맞히면 풀이를 GitHub 공개 저장소에 올리거나 내 활동에 도장을 찍습니다. 두 가지를 함께 쓸 수도 있습니다. 팝업에서 기록할 곳을 고르고 **자동 기록 켜기**를 선택해주세요.
 
-확장 팝업에서 기록할 곳을 고르고 **자동 기록 켜기**를 선택합니다. GitHub에 올리면 선택한 공개 저장소에 풀이 코드와 README가 남습니다. 도장을 찍으면 내 활동에 풀이가 기록되고, 조건에 맞는 참여 코딩 스터디에도 반영됩니다. 지원 사이트에서 직접 제출한 풀이 코드, 채점 결과, 문제 정보를 사용합니다.
+도장 웹에서 지금까지 푼 문제를 모아 보고, 코딩 스터디 멤버들과 풀이를 함께 확인할 수 있습니다. [도장 웹](https://coding-test-verification.vercel.app/)
 
-- 한국어 소개와 [도장 홈페이지](https://coding-test-verification.vercel.app/)를 사용합니다.
+백준, 프로그래머스, LeetCode, NeetCode를 지원합니다.
+
+- 대시보드의 홈페이지 URL에도 도장 웹 주소를 입력합니다.
 - [128×128 아이콘](../extension/icons/icon128.png)과 [640×400 도장 완료 화면](screenshots/chrome-store-stamp.png)을 올립니다. 화면은 기존 도장 결과 화면에서 바깥 여백을 맞춘 이미지입니다. [스토어 이미지 요건](https://developer.chrome.com/docs/webstore/cws-dashboard-listing#graphic-assets)
 
 ## 개인정보 탭에 넣을 내용
