@@ -20,12 +20,12 @@ window.dojangCard = function dojangCard({
   note.hidden = true;
   const stampKey = recordKey ?? crypto.randomUUID();
 
-  async function upload() {
-    const state = await sendToBackground({ type: "github-state" });
+  async function upload(state) {
+    state ??= await sendToBackground({ type: "github-state" });
     if (state.error) return state;
     if (state.destination === "proof") return { error: "팝업에서 도장만 찍기로 바뀌었습니다." };
     const uploadKey = JSON.stringify(["github", key, state.repo]);
-    const result = await sharePending(uploadKey, () =>
+    return sharePending(uploadKey, () =>
       sendToBackground({
         type: "push-code",
         code,
@@ -39,9 +39,6 @@ window.dojangCard = function dojangCard({
         statement,
       }),
     );
-    if (result.error) return result;
-    if (state.destination !== "both") onStamped?.();
-    return { ...result, stamp: state.destination === "both", proofUserId: state.proofUserId };
   }
 
   function stamp(userId) {
@@ -53,15 +50,13 @@ window.dojangCard = function dojangCard({
         expectedUserId = state.proofUserId;
       }
       const stampUploadKey = JSON.stringify(["proof", expectedUserId, recordKey ?? key]);
-      const result = await sharePending(stampUploadKey, () => sendToBackground(
+      return sharePending(stampUploadKey, () => sendToBackground(
         { type: "submit-proof", expectedUserId, recordKey: stampKey, title, problemUrl, code },
         "도장을 찍지 못했습니다. 다시 시도해주세요.",
       ));
-      if (!result.error) onStamped?.();
-      return result;
     };
   }
-  const repo = pickAndPush(card, note, upload, stamp);
+  const repo = pickAndPush(card, note, upload, stamp, onStamped);
   body.append(titleRow(title), row("코드", `${code.split("\n").length}줄 · ${code.length}자`), repo, note);
   card.append(head, body);
   (mount ?? document.body).append(card);
@@ -173,7 +168,7 @@ function closeButton() {
 }
 
 /** 저장소 연결·선택은 background에 맡기고, 고른 저장소만 화면에 표시합니다. */
-function repoRow({ tell, onChosen, onReady }) {
+function repoRow({ tell, onReady }) {
   const NEW_REPO = "new";
   const line = el("div", "dojang-row");
   const value = el("span", "dojang-repo");
@@ -208,12 +203,6 @@ function repoRow({ tell, onChosen, onReady }) {
         button("dojang-small", "GitHub로 로그인", connect),
       );
     }
-  }
-
-  /** 정해진 저장소를 보여 주고 알립니다. */
-  function chosen(state) {
-    show(state);
-    onChosen?.(state);
   }
 
   async function refresh() {
@@ -251,7 +240,11 @@ function repoRow({ tell, onChosen, onReady }) {
       { type: "github-state" },
       "GitHub 연결 상태를 읽지 못했습니다.",
     );
-    if (!state.error && state.connected && state.repo) return chosen(state);
+    if (!state.error && state.connected && state.repo) {
+      show(state);
+      onReady(state);
+      return;
+    }
     await pick();
   }
 
@@ -270,9 +263,9 @@ function repoRow({ tell, onChosen, onReady }) {
     picker.append(head, select);
     line.replaceWith(picker);
 
-    function close(state) {
+    function close(changed = false) {
       picker.replaceWith(line);
-      if (state) chosen(state);
+      if (changed) void refresh();
     }
 
     const result = await sendToBackground(
@@ -300,7 +293,7 @@ function repoRow({ tell, onChosen, onReady }) {
       create?.remove();
       create = null;
       if (select.value === NEW_REPO) {
-        create = newRepoForm((state) => close(state));
+        create = newRepoForm(() => close(true));
         picker.append(create);
         create.querySelector("input").focus();
         return;
@@ -314,7 +307,7 @@ function repoRow({ tell, onChosen, onReady }) {
       select.disabled = false;
       if (state.error) return tell(state.error, true);
       tell("");
-      close(state);
+      close(true);
     });
   }
 
@@ -333,7 +326,7 @@ function repoRow({ tell, onChosen, onReady }) {
       make.disabled = false;
       if (state.error) return tell(state.error, true);
       tell("");
-      done(state);
+      done();
     });
     form.append(name, make);
     return form;
@@ -343,27 +336,41 @@ function repoRow({ tell, onChosen, onReady }) {
   return { line };
 }
 
-/** 저장소가 이미 정해져 있거나 이 카드에서 고르면 바로 올립니다. */
-function pickAndPush(card, note, upload, stamp) {
+function pickAndPush(card, note, upload, stamp, onStamped) {
   let started = false;
   function start(state) {
     const proofOnly = state.destination === "proof";
     if (started || (!proofOnly && (!state.connected || !state.repo))) return;
+    const both = state.destination === "both";
     started = true;
     card.classList.add("dojang-result");
     // 입력이 끝났으므로 모달이 닫혀도 진행 상황을 볼 수 있게 옮깁니다.
     if (card.parentElement) document.body.append(card);
     const status = proofOnly ? row("도장", "찍는 중…") : row("저장소", "올리는 중…");
     line.replaceWith(status);
-    if (proofOnly) {
-      void stampProof(card, status, stamp(state.proofUserId), "도장을 찍었습니다");
-    } else {
-      void pushToRepo(card, status, upload, stamp);
+    let remaining = both ? 2 : 1;
+    function finish(heading) {
+      remaining -= 1;
+      if (remaining !== 0) return;
+      onStamped?.();
+      card.querySelector(".dojang-heading").textContent = both
+        ? "저장소에 올리고 도장을 찍었습니다"
+        : heading;
+      countDown(card);
     }
+    if (proofOnly) {
+      void stampProof(status, stamp(state.proofUserId), finish);
+      return;
+    }
+    if (both) {
+      const proof = row("도장", "찍는 중…");
+      status.parentElement.append(proof);
+      void stampProof(proof, stamp(state.proofUserId), finish);
+    }
+    void pushToRepo(status, upload, finish, state);
   }
   const line = repoRow({
     tell: teller(note),
-    onChosen: start,
     onReady: start,
   }).line;
   return line;
@@ -374,11 +381,11 @@ function pickAndPush(card, note, upload, stamp) {
  * 둡니다 — 줄 사이에 끼우면 찍기 전과 줄 순서가 달라집니다. 연결이 풀려 못 올렸으면
  * ‘다시 올리기’ 대신 ‘GitHub 다시 연결’을 두고, 연결되면 바로 이어 올립니다.
  */
-async function pushToRepo(card, line, upload, stamp) {
+async function pushToRepo(line, upload, finish, state) {
   const value = line.lastChild;
   value.classList.remove("dojang-bad");
   value.textContent = "올리는 중…";
-  const result = await upload();
+  const result = await upload(state);
   if (result.error) {
     value.textContent = "올리지 못했습니다";
     value.classList.add("dojang-bad");
@@ -391,8 +398,8 @@ async function pushToRepo(card, line, upload, stamp) {
     );
     action.type = "button";
     action.addEventListener("click", async () => {
+      action.disabled = true;
       if (result.reconnect) {
-        action.disabled = true;
         action.textContent = "연결하는 중…";
         tell("GitHub 창에서 권한을 허용해주세요.");
         const connected = await sendToBackground(
@@ -409,13 +416,22 @@ async function pushToRepo(card, line, upload, stamp) {
         if (!connected.repo) {
           action.remove();
           tell("");
-          line.replaceWith(pickAndPush(card, note, upload, stamp));
+          const picker = repoRow({
+            tell,
+            onReady: (state) => {
+              if (!state.connected || !state.repo) return;
+              picker.replaceWith(line);
+              note.remove();
+              void pushToRepo(line, upload, finish, state);
+            },
+          }).line;
+          line.replaceWith(picker);
           return;
         }
       }
       note.remove();
       action.remove();
-      void pushToRepo(card, line, upload, stamp);
+      void pushToRepo(line, upload, finish);
     });
     line.parentElement.append(note, action);
     return;
@@ -429,17 +445,10 @@ async function pushToRepo(card, line, upload, stamp) {
   link.target = "_blank";
   link.rel = "noopener";
   value.replaceChildren(link);
-  card.querySelector(".dojang-heading").textContent = "저장소에 올렸습니다";
-  if (result.stamp) {
-    const proof = row("도장", "찍는 중…");
-    line.parentElement.append(proof);
-    await stampProof(card, proof, stamp(result.proofUserId), "저장소에 올리고 도장을 찍었습니다");
-    return;
-  }
-  countDown(card);
+  finish("저장소에 올렸습니다");
 }
 
-async function stampProof(card, line, stamp, heading) {
+async function stampProof(line, stamp, finish) {
   const value = line.lastChild;
   value.classList.remove("dojang-bad");
   value.textContent = "찍는 중…";
@@ -453,8 +462,7 @@ async function stampProof(card, line, stamp, heading) {
     link.target = "_blank";
     link.rel = "noopener";
     value.replaceChildren(link);
-    card.querySelector(".dojang-heading").textContent = heading;
-    countDown(card);
+    finish("도장을 찍었습니다");
     return;
   }
 
@@ -475,7 +483,7 @@ async function stampProof(card, line, stamp, heading) {
     }
     note.remove();
     action.remove();
-    void stampProof(card, line, stamp, heading);
+    void stampProof(line, stamp, finish);
   });
   line.parentElement.append(note, action);
 }

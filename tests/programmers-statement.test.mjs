@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
+import { randomUUID } from "node:crypto";
 
 /**
  * 프로그래머스 감지 스크립트가 정답 카드에 문제 분류와 설명을 어떻게 넘기는지 봅니다.
@@ -33,9 +34,10 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
   const cards = [];
   let ticks = [];
   let treeCalls = 0;
+  let modalVisible = true;
 
   const modal = {
-    classList: { contains: (name) => name === "show" },
+    classList: { contains: (name) => name === "show" && modalVisible },
     querySelector: () => ({ textContent: "정답입니다!" }),
   };
   const area = element("div", element("p", text("지어낸 본문")));
@@ -73,6 +75,7 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
     document,
     URL,
     URLSearchParams,
+    crypto: { randomUUID },
     getComputedStyle: () => ({ display: "block" }),
     setInterval: (callback) => ticks.push(callback),
     clearInterval: () => {},
@@ -94,6 +97,7 @@ function run({ catalog = "코딩테스트 연습", breakTree = false } = {}) {
       return treeCalls;
     },
     tick: () => ticks.forEach((callback) => callback()),
+    setModalVisible: (visible) => { modalVisible = visible; },
   };
 }
 
@@ -141,6 +145,21 @@ test("같은 제출을 다시 봐도 화면은 한 번만 읽는다", () => {
     JSON.parse(JSON.stringify(page.cards[2].statement)),
     JSON.parse(JSON.stringify(page.cards[0].statement)),
   );
+});
+
+test("같은 채점 결과가 다시 보여도 기록 키를 유지하고 다음 채점은 새 키를 쓴다", () => {
+  const page = run();
+  page.tick();
+  page.tick();
+
+  assert.ok(page.cards[0].recordKey);
+  assert.equal(page.cards[1].recordKey, page.cards[0].recordKey);
+
+  page.setModalVisible(false);
+  page.tick();
+  page.setModalVisible(true);
+  page.tick();
+  assert.notEqual(page.cards[2].recordKey, page.cards[0].recordKey);
 });
 
 test("설명을 읽다 실패해도 카드는 뜬다", () => {

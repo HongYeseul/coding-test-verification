@@ -38,6 +38,7 @@
   const PASS_WORDS = ["정답입니다"];
   const FAIL_WORDS = ["실패", "오답", "런타임 에러", "시간 초과"];
   let registeredCode = "";
+  let submission = null;
 
   // 같은 탭에 이 파일이 두 번 들어올 수 있습니다. 설치하는 순간 막 열리던 탭에는
   // 크롬이 넣은 것과 background가 넣은 것이 함께 돕니다. 늦게 온 쪽만 남깁니다.
@@ -161,22 +162,29 @@
     }
     const modal = visibleModal();
     if (!modal || !passed(modal)) {
+      submission = null;
       // 모달이 닫히면 카드도 함께 치웁니다. 결과를 보여주는 중이면 그대로 둡니다.
       if (!window.dojangCardShowingResult()) window.dojangCardRemove();
       return;
     }
     const code = submittedCode();
     if (!code || code === registeredCode) return;
-    const { catalog, statement } = problemStatement(`${problemUrl()}\n${code}`);
+    const url = problemUrl();
+    const language = submittedLanguage();
+    const key = JSON.stringify([url, language, code]);
+    // 같은 채점 결과로 카드가 다시 떠도 도장은 한 번만 남깁니다.
+    if (submission?.key !== key) submission = { key, recordKey: crypto.randomUUID() };
+    const { catalog, statement } = problemStatement(`${url}\n${code}`);
     window.dojangCard({
       title: problemTitle(),
       code,
-      problemUrl: problemUrl(),
-      language: submittedLanguage(),
+      problemUrl: url,
+      language,
       level: problemLevel(),
       grading: { cells: passedCells() },
       catalog,
       statement,
+      recordKey: submission.recordKey,
       // 모달 안에 있어야 저장소 선택과 이름 입력의 포커스가 유지됩니다.
       mount: modal,
       onStamped: () => {

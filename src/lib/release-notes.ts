@@ -38,6 +38,12 @@ export type Release = {
 /** 최신이 위로 옵니다. 새 배포를 낼 때 맨 앞에 더합니다. */
 export const RELEASES: Release[] = [
   {
+    surface: "EXTENSION",
+    date: "2026-12-04",
+    summary: "GitHub 커밋과 도장 찍기를 동시에 시작해, 둘 다 끝날 때까지 기다리는 시간을 줄였습니다.",
+    highlights: ["둘 중 하나가 실패하면 그 작업만 다시 할 수 있습니다."],
+  },
+  {
     surface: "WEB",
     date: "2026-12-03",
     summary: "그룹 기록을 최신순으로 10개씩 볼 수 있습니다.",
@@ -68,6 +74,7 @@ export const RELEASES: Release[] = [
   },
   {
     surface: "EXTENSION",
+    version: "0.4.0",
     date: "2026-12-03",
     summary: "정답 도장을 내 프로필과 코딩 스터디에 자동으로 남깁니다.",
     highlights: [
