@@ -112,7 +112,8 @@
       const row = document.getElementById(solutionId);
       const result = row?.querySelector(".result-text");
       if (!result) return;
-      const verdict = text(result).match(/^(?:맞았습니다!!|Accepted)(?:\s+\((\d+)\/(\d+)\))?$/i);
+      // 서브태스크 만점은 정답 문구 대신 100점으로 표시됩니다.
+      const verdict = text(result).match(/^(?:(?:맞았습니다!!|Accepted)(?:\s+\((\d+)\/(\d+)\))?|100\s*점)$/i);
       if (!result.classList.contains("result-ac") || !verdict || verdict[1] !== verdict[2]) return;
 
       const problem = row.querySelector(".problem_title");

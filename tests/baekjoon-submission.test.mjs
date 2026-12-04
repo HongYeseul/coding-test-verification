@@ -72,3 +72,79 @@ test("직접 누르지 않았거나 지난 클릭으로는 제출을 감지하�
   page.serialize("stale code");
   assert.equal(page.pending(), null);
 });
+
+function resultPage(label, accepted = true) {
+  const cards = [];
+  const pending = {
+    id: "1000", user: "/user/fixture", code: "print(1)", language: "Python 3",
+    sentAt: 1000, recordKey: "fixture-key", solutionId: "solution-105354571",
+  };
+  const stored = new Map([["dojang.baekjoon.pending", JSON.stringify(pending)]]);
+  const result = {
+    textContent: label,
+    classList: { contains: (name) => name === "result-ac" && accepted },
+  };
+  const row = { querySelector: (selector) => selector === ".result-text" ? result : null };
+  const table = {};
+  let notify;
+  runInContext(source, createContext({
+    window: { dojangConnected: () => true, dojangCard: (card) => cards.push(card) },
+    location: { pathname: "/status", search: "?from_mine=1&problem_id=1000&user_id=fixture" },
+    document: {
+      querySelector: () => ({ getAttribute: () => pending.user }),
+      getElementById: (id) => id === "status-table" ? table : id === pending.solutionId ? row : null,
+    },
+    sessionStorage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+      removeItem: (key) => stored.delete(key),
+    },
+    MutationObserver: class {
+      constructor(callback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+    },
+    URLSearchParams,
+    TextEncoder,
+    Date: { now: () => 2000 },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  }));
+  return {
+    cards,
+    pending: () => stored.has("dojang.baekjoon.pending"),
+    update: (label, isAccepted) => {
+      result.textContent = label;
+      accepted = isAccepted;
+      notify();
+    },
+  };
+}
+
+test("서브태스크 100점과 기존 정답 결과는 도장 찍기로 이어진다", () => {
+  for (const label of ["100점", "100 점", "맞았습니다!!", "Accepted", "맞았습니다!! (10/10)"]) {
+    const page = resultPage(label);
+    assert.equal(page.cards.length, 1, label);
+    assert.equal(page.cards[0].grading.accepted, true);
+    assert.equal(page.cards[0].recordKey, "fixture-key");
+    assert.equal(page.pending(), false);
+  }
+});
+
+test("부분 점수와 채점 중 표시는 정답으로 처리하지 않는다", () => {
+  for (const label of ["80점", "99점", "1000점", "100%", "채점 중 (100%)", "맞았습니다!! (9/10)"]) {
+    const page = resultPage(label);
+    assert.equal(page.cards.length, 0, label);
+    assert.equal(page.pending(), true);
+  }
+  assert.equal(resultPage("100점", false).cards.length, 0);
+});
+
+test("채점 중에서 서브태스크 100점으로 바뀌면 한 번만 감지한다", () => {
+  const page = resultPage("채점 중 (100%)", false);
+  assert.equal(page.cards.length, 0);
+  page.update("100점", true);
+  assert.equal(page.cards.length, 1);
+  page.update("100점", true);
+  assert.equal(page.cards.length, 1);
+});
