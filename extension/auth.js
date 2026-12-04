@@ -70,6 +70,9 @@ async function authorize(scopes, { interactive = true } = {}) {
       throw new Error("GitHub 로그인을 마치지 못했습니다. 창을 닫았다면 다시 눌러주세요.");
     });
   const returned = new URL(callback);
+  const redirect = new URL(redirectTo);
+  if (returned.origin !== redirect.origin || returned.pathname !== redirect.pathname)
+    throw new Error("로그인 복귀 주소를 확인하지 못했습니다.");
   // 오류는 질의값으로도 프래그먼트로도 올 수 있습니다.
   const params = new URLSearchParams(
     returned.search.slice(1) || returned.hash.slice(1),
@@ -94,15 +97,12 @@ export async function signIn() {
 }
 
 /**
- * GitHub 권한을 더 받아 로그인하고, GitHub가 내준 토큰을 돌려줍니다.
- * Supabase는 이 토큰을 로그인 응답에 한 번 실어 줄 뿐 보관하지 않으므로 받는 쪽이
- * 간직해야 합니다. 도장 세션도 새로 받은 것으로 바꿉니다.
+ * GitHub 권한을 더 받아 로그인합니다. 호출부가 토큰 권한을 확인한 뒤 세션을 저장합니다.
  */
 export async function signInWithScopes(scopes) {
   const session = await authorize(scopes);
-  await store(session);
   if (!session.provider_token) throw new Error("GitHub 권한을 받지 못했습니다.");
-  return session.provider_token;
+  return session;
 }
 
 /**

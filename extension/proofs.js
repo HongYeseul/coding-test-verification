@@ -34,9 +34,13 @@ export async function proofState() {
 
 export async function chooseDestination({ destination: selected }) {
   if (!DESTINATIONS.includes(selected)) throw new Error("정답 제출 시 동작을 선택해주세요.");
-  await chrome.storage.local.set({ [DESTINATION_KEY]: selected });
+  const changed = selected !== await destination();
+  await chrome.storage.local.set({
+    [DESTINATION_KEY]: selected,
+    ...(changed ? { [RECORDING_KEY]: null } : {}),
+  });
   await chrome.storage.local.remove(OLD_GROUP_KEY);
-  return { destination: selected };
+  return { destination: selected, changed };
 }
 
 export async function connectProof() {

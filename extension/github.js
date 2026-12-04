@@ -26,6 +26,7 @@ export class GithubError extends Error {
 async function send(token, path, { method = "GET", body } = {}) {
   const response = await fetch(`${API}${path}`, {
     method,
+    redirect: "error",
     // GitHub는 읽기 응답에 `Cache-Control: private, max-age=60`을 붙입니다. 그대로 두면 브라우저가
     // 60초 동안 GitHub에 묻지 않고 옛 응답을 돌려줍니다. 한 문제를 올리고 1분 안에 다음 문제를
     // 올리면 방금 옮긴 브랜치 끝 대신 그 전 끝을 읽었고, 그 위에 지은 커밋은 브랜치를 옮기지
@@ -87,8 +88,19 @@ export async function getGithub() {
 }
 
 async function saveGithub({ token, ...selection }) {
-  await chrome.storage.session.set({ [GITHUB_KEY]: { login: selection.login, token } });
+  await saveGithubToken(selection.login, token);
   await chrome.storage.local.set({ [GITHUB_KEY]: selection });
+}
+
+function saveGithubToken(login, token) {
+  return chrome.storage.session.set({ [GITHUB_KEY]: { login, token } });
+}
+
+async function forgetRejectedToken(github) {
+  const storage = chrome.storage.session;
+  const credentials = (await storage.get(GITHUB_KEY))[GITHUB_KEY];
+  if (credentials?.login === github.login && credentials.token === github.token)
+    await storage.remove(GITHUB_KEY);
 }
 
 /**
@@ -108,7 +120,8 @@ export async function disconnectGithub() {
  * 대개 토큰이 거절됐을 때라, 저장소까지 다시 고르게 하지 않으려는 것입니다.
  */
 export async function connectGithub() {
-  const token = await signInWithScopes(REPO_SCOPE);
+  const session = await signInWithScopes(REPO_SCOPE);
+  const token = session.provider_token;
   let user;
   let response;
   try {
@@ -129,6 +142,7 @@ export async function connectGithub() {
   const previous = await getGithub();
   const repo = previous?.login === user.login ? previous.repo : null;
   await saveGithub({ token, login: user.login, repo });
+  await keepSession(session);
   return { login: user.login, repo: repo ? repoName(repo) : null };
 }
 
@@ -137,9 +151,7 @@ export async function listRepos() {
   return withToken(async (token) => {
     const repos = await api(token, "/user/repos?per_page=100&sort=pushed");
     return repos
-      .filter(
-        (repo) => repo.permissions?.push && !repo.archived && !repo.private,
-      )
+      .filter((repo) => repo.permissions?.push && isPublicRepo(repo))
       .map(toRepo);
   });
 }
@@ -165,7 +177,9 @@ export async function createRepo(name) {
 export async function chooseRepo(repo) {
   const github = await getGithub();
   if (!github) return;
-  await saveGithub({ ...github, repo: { owner: repo.owner, name: repo.name } });
+  await chrome.storage.local.set({
+    [GITHUB_KEY]: { login: github.login, repo: { owner: repo.owner, name: repo.name } },
+  });
 }
 
 /**
@@ -256,7 +270,10 @@ export async function commitFiles(token, repo, files, message) {
   const base = repoPath(repo);
   const info = await api(token, base);
   // 목록에서 고른 뒤 권한이 바뀌었을 수 있습니다. 트리를 짓기 전에 멈춥니다.
-  if (info.private || info.archived) throw new Error("쓰기 가능한 공개 저장소를 선택해주세요.");
+  if (!isPublicRepo(info))
+    throw new Error("쓰기 가능한 공개 저장소를 선택해주세요.");
+  if (info.full_name?.toLowerCase() !== repoName(repo).toLowerCase())
+    throw new Error("저장소가 바뀌었습니다. 팝업에서 다시 선택해주세요.");
   if (info.permissions && !info.permissions.push) throw new GithubError(403);
   const branch = info.default_branch;
 
@@ -310,6 +327,10 @@ export async function commitFiles(token, repo, files, message) {
   }
 }
 
+function isPublicRepo(repo) {
+  return repo.visibility === "public" && !repo.private && !repo.archived;
+}
+
 /** 브랜치 끝 커밋과 그 트리입니다. 빈 저장소면 null입니다. */
 async function branchHead(token, base, branch) {
   try {
@@ -338,7 +359,7 @@ async function withToken(work) {
     if (!(error instanceof GithubError && error.status === 401))
       throw new Error(explain(error));
     // 토큰이 거절됐습니다. 창 없이 새로 받아 한 번만 더 합니다.
-    await saveGithub({ ...github, token: null });
+    await forgetRejectedToken(github);
     const renewed = await renewQuietly(github);
     if (!renewed)
       throw disconnected("GitHub 연결이 풀렸습니다. 저장소를 다시 연결해주세요.");
@@ -346,7 +367,7 @@ async function withToken(work) {
       return await work(renewed.token, renewed);
     } catch (retryError) {
       if (retryError instanceof GithubError && retryError.status === 401) {
-        await saveGithub({ ...renewed, token: null });
+        await forgetRejectedToken(renewed);
         throw disconnected("GitHub 연결이 풀렸습니다. 저장소를 다시 연결해주세요.");
       }
       throw new Error(explain(retryError));
@@ -384,10 +405,12 @@ async function renewQuietly(github) {
     if (!token) return null;
     const { data: user } = await send(token, "/user");
     if (user?.login !== github.login) return null;
+    const current = await getGithub();
+    if (current?.login !== github.login) return null;
+    if (current.token && current.token !== github.token) return current;
     await keepSession(session);
-    const renewed = { ...github, token };
-    await saveGithub(renewed);
-    return renewed;
+    await saveGithubToken(current.login, token);
+    return getGithub();
   } catch {
     return null;
   }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { protectStorage } from "../extension/storage.js";
 import { getSession } from "../extension/auth.js";
+import { chooseDestination, recordingConsent, setRecording } from "../extension/proofs.js";
 import { CONFIG } from "../extension/config.js";
 import {
   chooseRepoByName,
@@ -49,6 +50,7 @@ function fakeGithub({
   canPush = true,
   status,
   rejectToken,
+  repository = {},
 } = {}) {
   const calls = [];
   // 커밋마다 트리와 부모를 기억합니다. 캐시에서 옛 끝을 받았을 때도 그 커밋을 읽을 수 있습니다.
@@ -75,7 +77,13 @@ function fakeGithub({
     if (rejectToken && init.headers?.Authorization === `Bearer ${rejectToken}`)
       return reply(401, { message: "Bad credentials" });
     if (method === "GET" && path === BASE)
-      return reply(200, { default_branch: "main", permissions: { push: canPush } });
+      return reply(200, {
+        full_name: "yeseul/algo",
+        visibility: "public",
+        default_branch: "main",
+        permissions: { push: canPush },
+        ...repository,
+      });
     if (method === "GET" && path === `${BASE}/git/ref/heads/main`)
       return head
         ? reply(200, { object: { sha: head.sha } })
@@ -370,13 +378,18 @@ test("저장소를 연결하지 않았으면 GitHub를 부르지 않는다", asy
  * 저장소 연결은 같은 Supabase GitHub 로그인에 권한만 더해 한 번 더 거칩니다.
  * 로그인 창과 토큰 교환, GitHub의 /user를 흉내 냅니다.
  */
-function fakeSignIn({ providerToken = "gho_new", scopes = "public_repo, user:email", login = "yeseul" } = {}) {
+function fakeSignIn({
+  providerToken = "gho_new",
+  scopes = "public_repo, user:email",
+  login = "yeseul",
+  callback = "https://pkpabpnpecgcpakaehojnphgeajoieih.chromiumapp.org/?code=auth-code",
+} = {}) {
   const opened = [];
   globalThis.chrome.identity = {
     getRedirectURL: () => "https://pkpabpnpecgcpakaehojnphgeajoieih.chromiumapp.org/",
     launchWebAuthFlow: async ({ url }) => {
       opened.push(new URL(url));
-      return "https://pkpabpnpecgcpakaehojnphgeajoieih.chromiumapp.org/?code=auth-code";
+      return callback;
     },
   };
   globalThis.fetch = async (url) => {
@@ -433,11 +446,14 @@ test("다른 계정으로 연결하면 저장소를 다시 고르게 한다", as
 });
 
 test("저장소 권한이 빠진 토큰이면 연결하지 않는다", async () => {
+  const previousSession = { accessToken: "previous", refreshToken: "previous-refresh" };
   const store = fakeStorage({});
+  await chrome.storage.session.set({ "dojang.session": previousSession });
   fakeSignIn({ scopes: "user:email, repo:status" });
 
   await assert.rejects(connectGithub(), /권한을 받지 못했습니다/);
   assert.equal(store.local["dojang.github"], undefined);
+  assert.deepEqual(store.session["dojang.session"], previousSession);
 });
 
 test("GitHub 토큰이 응답에 없으면 연결하지 않는다", async () => {
@@ -494,6 +510,7 @@ test("카드의 저장소 목록은 쓸 수 있는 공개 저장소 이름만 �
     permissions: { push: true },
     archived: false,
     private: false,
+    visibility: "public",
     ...extra,
   });
   globalThis.fetch = async () =>
@@ -501,6 +518,7 @@ test("카드의 저장소 목록은 쓸 수 있는 공개 저장소 이름만 �
       JSON.stringify([
         repo("algo"),
         repo("diary", { private: true }),
+        repo("internal", { visibility: "internal" }),
         repo("old", { archived: true }),
         repo("readonly", { permissions: { push: false } }),
       ]),
@@ -563,4 +581,50 @@ test("커밋과 도장이 동시에 세션을 읽어도 만료 토큰을 한 번
   const sessions = await Promise.all([getSession(), getSession()]);
   assert.deepEqual(sessions.map(({ accessToken }) => accessToken), ["new", "new"]);
   assert.equal(requests, 1);
+});
+
+test("저장소가 이동했거나 공개 설정이 바뀌면 커밋 전에 멈춘다", async () => {
+  for (const repository of [{ full_name: "other/algo" }, { visibility: "internal" }]) {
+    const calls = fakeGithub({ repository });
+    await assert.rejects(commitFiles("t", REPO, FILES, "m"), /저장소/);
+    assert.deepEqual(steps(calls), [`GET ${BASE}`]);
+  }
+});
+
+test("토큰 갱신 중 변경한 저장소에 이전 풀이를 커밋하지 않는다", async () => {
+  const store = fakeStorage({ "dojang.github": { token: "old", login: "yeseul", repo: REPO } });
+  const calls = fakeGithub({ rejectToken: "old" });
+  fakeQuietSignIn();
+  const original = globalThis.fetch;
+  const another = { owner: "yeseul", name: "another" };
+  globalThis.fetch = async (url, options) => {
+    if (options?.headers?.Authorization === "Bearer old")
+      await chrome.storage.local.set({ "dojang.github": { login: "yeseul", repo: another } });
+    return original(url, options);
+  };
+
+  const target = { githubLogin: "yeseul", repo: "yeseul/algo" };
+  await assert.rejects(uploadSolution({ ...SOLUTION, target }), /저장소가 바뀌었습니다/);
+  assert.deepEqual(store.local["dojang.github"].repo, another);
+  assert.deepEqual(steps(calls), [`GET ${BASE}`]);
+});
+
+test("예상한 복귀 주소와 다르면 인증 코드를 교환하지 않는다", async () => {
+  fakeStorage({});
+  fakeSignIn({ callback: "https://pkpabpnpecgcpakaehojnphgeajoieih.chromiumapp.org/other?code=auth-code" });
+  globalThis.fetch = async () => assert.fail("인증 요청을 보내면 안 됩니다.");
+  await assert.rejects(connectGithub(), /복귀 주소/);
+});
+
+test("기록할 곳을 바꾸면 앞서 켠 자동 기록이 꺼진다", async () => {
+  fakeStorage({});
+  await setRecording({ enabled: true });
+  const previous = await recordingConsent();
+  assert.ok(previous);
+  await chooseDestination({ destination: "github" });
+  assert.equal(await recordingConsent(), previous);
+  await chooseDestination({ destination: "both" });
+  assert.equal(await recordingConsent(), null);
+  await setRecording({ enabled: true });
+  assert.notEqual(await recordingConsent(), previous);
 });

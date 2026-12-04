@@ -112,6 +112,15 @@ function enqueueUpload(input) {
   return pending;
 }
 
+async function notifyRecordingChanged(enabled) {
+  if (!enabled) await clearBaekjoonPending();
+  const urls = chrome.runtime.getManifest().content_scripts.flatMap((script) => script.matches);
+  const tabs = await chrome.tabs.query({ url: [...new Set(urls)] }).catch(() => []);
+  await Promise.allSettled(tabs.map(({ id }) => chrome.tabs.sendMessage(id, {
+    type: "recording-changed", enabled,
+  })));
+}
+
 const TASKS = new Map([
   [
     "push-code",
@@ -151,18 +160,17 @@ const TASKS = new Map([
   ],
   [
     "choose-destination",
-    { run: chooseDestination, fallback: "도장 찍기 설정을 저장하지 못했습니다." },
+    { run: async (message) => {
+      const { destination, changed } = await chooseDestination(message);
+      if (changed) await notifyRecordingChanged(false);
+      return { destination };
+    }, fallback: "도장 찍기 설정을 저장하지 못했습니다." },
   ],
   [
     "set-recording",
     { run: async (message) => {
       const result = await setRecording(message);
-      if (!result.enabled) await clearBaekjoonPending();
-      const urls = chrome.runtime.getManifest().content_scripts.flatMap((script) => script.matches);
-      const tabs = await chrome.tabs.query({ url: [...new Set(urls)] }).catch(() => []);
-      await Promise.allSettled(tabs.map(({ id }) => chrome.tabs.sendMessage(id, {
-        type: "recording-changed", enabled: result.enabled,
-      })));
+      await notifyRecordingChanged(result.enabled);
       return result;
     }, fallback: "자동 기록 설정을 저장하지 못했습니다." },
   ],

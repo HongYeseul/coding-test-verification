@@ -13,6 +13,10 @@ cd "$REPO_DIR"
 VERSION="$(python3 -c "import json;print(json.load(open('$SOURCE_DIR/manifest.json'))['version'])")"
 TAG="extension-v$VERSION"
 MODE="${1:-}"
+if [ "$MODE" = "--publish" ] && [ -n "$(git status --porcelain -- extension)" ]; then
+  echo "· 확장 변경을 커밋한 뒤 릴리스해주세요."
+  exit 1
+fi
 WORK="$(mktemp -d)"
 ZIP="$REPO_DIR/dojang-extension-v$VERSION.zip"
 if [ "$MODE" = "--store" ]; then
@@ -20,38 +24,54 @@ if [ "$MODE" = "--store" ]; then
 fi
 trap 'rm -rf "$WORK"' EXIT
 
-# 압축을 풀면 폴더 하나가 나오게 담습니다. 크롬에서 그 폴더를 고르면 됩니다.
-mkdir -p "$WORK/dojang-extension"
-cp -R "$SOURCE_DIR"/* "$WORK/dojang-extension"/
-# 개발용 파일은 확장에 필요 없습니다.
-rm -f "$WORK/dojang-extension/install.sh" \
-      "$WORK/dojang-extension/release.sh" \
-      "$WORK/dojang-extension/build-icons.py" \
-      "$WORK/dojang-extension/README.md" \
-      "$WORK/dojang-extension/RELEASE_NOTES.md"
-
-python3 - "$WORK/dojang-extension/manifest.json" "$MODE" <<'PY'
-import json, sys
+python3 - "$SOURCE_DIR" "$WORK/dojang-extension" "$MODE" <<'PY'
+import json
+import shutil
+import sys
 from pathlib import Path
 
-path = Path(sys.argv[1])
-manifest = json.loads(path.read_text(encoding="utf-8"))
-if "key" not in manifest and sys.argv[2] != "--store":
+source = Path(sys.argv[1]).resolve()
+package = Path(sys.argv[2])
+store = sys.argv[3] == "--store"
+manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+if "key" not in manifest and not store:
     raise SystemExit("manifest.json에 key가 없습니다. 확장 아이디가 달라져 로그인이 막힙니다.")
 for host in manifest["host_permissions"]:
     if "localhost" in host or "127.0.0.1" in host:
         raise SystemExit(f"로컬 주소가 남아 있습니다: {host}")
-if sys.argv[2] == "--store":
+if store:
     # 스토어가 발급한 ID의 로그인 복귀 주소는 Supabase에 별도로 등록합니다.
     manifest.pop("key", None)
-    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+# manifest 리소스와 팝업·백그라운드가 불러오는 파일만 패키지에 넣습니다.
+files = {
+    manifest["background"]["service_worker"],
+    manifest["action"]["default_popup"],
+    *manifest["icons"].values(),
+    "auth.js", "baekjoon-pending.js", "config.js", "errors.js", "github.js",
+    "inject.js", "popup.css", "popup.js", "proofs.js", "seal.js",
+    "solution-files.js", "statement.js", "storage.js", "updates.js",
+}
+for entry in manifest["content_scripts"]:
+    files.update(entry.get("js", []))
+    files.update(entry.get("css", []))
+for name in sorted(files):
+    path = source / name
+    if path.is_symlink() or source not in path.resolve().parents:
+        raise SystemExit(f"패키지 경로를 확인해주세요: {name}")
+    target = package / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, target)
+(package / "manifest.json").write_text(
+    json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+)
 PY
 grep -q "localhost" "$WORK/dojang-extension/config.js" &&
   { echo "config.js가 아직 로컬을 가리킵니다." >&2; exit 1; } || true
 
 rm -f "$ZIP"
 if [ "$MODE" = "--store" ]; then
-  (cd "$WORK/dojang-extension" && zip -qr "$ZIP" . -x 'screenshots/' 'screenshots/*' 'capture.js')
+  (cd "$WORK/dojang-extension" && zip -qr "$ZIP" .)
   echo "· Chrome 웹 스토어 업로드용 ZIP을 만들었습니다: $ZIP"
   exit 0
 fi

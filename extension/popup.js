@@ -120,13 +120,16 @@ view["create-button"].addEventListener("click", async () => {
 
 view.destination.addEventListener("change", async () => {
   view.destination.disabled = true;
+  view.recording.disabled = true;
   const result = await request({ type: "choose-destination", destination: view.destination.value });
-  view.destination.disabled = false;
   if (result.error) {
     view.destination.value = destination;
-    return say(result.error, true);
+    say(result.error, true);
+  } else {
+    await render();
   }
-  await render();
+  view.destination.disabled = false;
+  view.recording.disabled = false;
 });
 
 view.signout.addEventListener("click", async () => {
@@ -138,8 +141,10 @@ view.signout.addEventListener("click", async () => {
 view.recording.addEventListener("change", async () => {
   const enabled = view.recording.checked;
   view.recording.disabled = true;
+  view.destination.disabled = true;
   const result = await request({ type: "set-recording", enabled });
   view.recording.disabled = false;
+  view.destination.disabled = false;
   if (result.error) {
     view.recording.checked = !enabled;
     say(result.error, true);
