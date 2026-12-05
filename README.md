@@ -3,7 +3,7 @@
 스터디 멤버끼리 매일 한 일을 기록하고 서로 확인하는 서비스입니다.
 코딩 테스트 풀이, 기상 시각, 착석 시간을 기록하고 주간 도장판에서 누가 얼마나 실천했는지 볼 수 있습니다.
 
-[서비스 열기](https://coding-test-verification.vercel.app/) · [사용 안내](docs/USER_FLOW.md) · [크롬 확장 설치](extension/README.md#설치와-사용)
+[서비스 열기](https://coding-test-verification.vercel.app/), [사용 안내](docs/USER_FLOW.md), [Chrome 웹스토어에서 설치](https://chromewebstore.google.com/detail/%EB%8F%84%EC%9E%A5/dcgihkihmknleeijlemkkhaofhfkhdhe?hl=ko)
 
 ![코딩 테스트 스터디의 주간 도장판과 그룹이 푼 문제 목록](docs/screenshots/readme-group.webp)
 
@@ -25,7 +25,7 @@
 
 백준·프로그래머스·LeetCode·NeetCode에서 정답을 맞히면 크롬 확장이 선택한 동작을 자동으로 실행합니다.
 
-1. [크롬 확장 설치 안내](extension/README.md#설치와-사용)에 따라 확장 프로그램을 설치합니다.
+1. [Chrome 웹스토어](https://chromewebstore.google.com/detail/%EB%8F%84%EC%9E%A5/dcgihkihmknleeijlemkkhaofhfkhdhe?hl=ko)에서 `Chrome에 추가`를 누릅니다. ZIP으로 설치한 도장이 있다면 [설치 전환 안내](extension/README.md#zip으로-설치한-경우)를 확인합니다.
 2. 크롬에서 도장 아이콘을 누릅니다. `정답 제출 시`에서 `도장만 찍기`, `GitHub 커밋만`, `GitHub 커밋 + 도장 찍기` 중 하나를 고릅니다.
 3. GitHub로 로그인합니다. GitHub에 풀이를 올리려면 공개 저장소를 선택합니다.
 4. **자동 기록 켜기**를 선택합니다. 평소처럼 문제를 제출하면 정답일 때 결과 카드가 뜹니다.
