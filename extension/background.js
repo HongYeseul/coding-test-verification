@@ -6,6 +6,7 @@ import {
   createAndChooseRepo,
   githubState,
   repoNames,
+  restoreGithubConnection,
   uploadSolution,
 } from "./github.js";
 import { injectIntoOpenTabs } from "./inject.js";
@@ -23,7 +24,17 @@ async function accountState() {
 async function captureTarget() {
   const consent = await recordingConsent();
   if (!consent) return null;
-  const { destination, githubLogin, connected, repo, proofUserId } = await accountState();
+  const initial = await accountState();
+  const { destination, githubLogin, repo } = initial;
+  let current = initial;
+  if (destination !== "proof" && githubLogin && repo &&
+      (!initial.connected || (destination === "both" && !initial.proofUserId))) {
+    if (!(await restoreGithubConnection(githubLogin))) return null;
+    current = await accountState();
+    if (current.destination !== destination || current.repo !== repo || current.githubLogin !== githubLogin ||
+        (initial.proofUserId && current.proofUserId !== initial.proofUserId) || (await recordingConsent()) !== consent) return null;
+  }
+  const { connected, proofUserId } = current;
   if (destination !== "proof" && (!connected || !repo || !githubLogin)) return null;
   if (destination !== "github" && !proofUserId) return null;
   return { consent, destination, githubLogin, repo, proofUserId };

@@ -19,10 +19,20 @@
     window.dispatchEvent(new Event("dojang:recording-changed"));
   });
 
-  const ready = request({ type: "capture-enabled" }).then((result) => {
-    if (!changed) enabled = result.enabled === true;
+  const ready = (async () => {
+    // 확장이 막 시작됐다면 첫 요청에 응답하지 못할 수 있습니다. 설정을 확인할 때까지 제출을 읽지 않습니다.
+    for (const delay of [0, 250, 1000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (changed) break;
+      const result = await request({ type: "capture-enabled" });
+      if (changed) break;
+      if (typeof result.enabled === "boolean") {
+        enabled = result.enabled;
+        break;
+      }
+    }
     return enabled;
-  });
+  })();
   const target = () => request({ type: "capture-target" }).then((result) => result.target);
   window.dojangRecording = {
     enabled: () => enabled,

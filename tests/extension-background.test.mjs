@@ -18,7 +18,8 @@ function worker() {
   let listener;
   const started = [];
   const finishes = [];
-  const settings = { consent: "consent", destination: "both", proofUserId: "owner", repo: "user/algo" };
+  const settings = { consent: "consent", destination: "both", proofUserId: "owner", repo: "user/algo", connected: true };
+  const restores = [];
   const context = createContext({
     URL,
     chrome: {
@@ -42,7 +43,13 @@ function worker() {
     connectGithub: async () => {},
     disconnectGithub: async () => {},
     createAndChooseRepo: async () => {},
-    githubState: async () => ({ githubLogin: "user", connected: true, repo: settings.repo }),
+    githubState: async () => ({ githubLogin: "user", connected: settings.connected, repo: settings.repo }),
+    restoreGithubConnection: async () => {
+      restores.push(settings.repo);
+      settings.connected = true;
+      settings.proofUserId = "owner";
+      return true;
+    },
     repoNames: async () => ({}),
     proofState: async () => ({ destination: settings.destination, proofUserId: settings.proofUserId }),
     chooseDestination: async ({ destination }) => ({ destination }),
@@ -54,8 +61,29 @@ function worker() {
   const send = (message, reply = () => {}, sender = tab) => listener(message, sender, reply);
   const request = (message, sender) => new Promise((resolve) => send(message, resolve, sender));
   const target = async () => (await request({ type: "capture-target" })).target;
-  return { started, finishes, settings, send, request, target };
+  return { started, finishes, settings, send, request, target, restores };
 }
+
+test("브라우저 재시작 뒤 첫 제출에서 기존 GitHub와 도장 연결을 복구한다", async () => {
+  const background = worker();
+  background.settings.connected = false;
+  background.settings.proofUserId = null;
+
+  const target = await background.target();
+  assert.equal(target?.repo, "user/algo");
+  assert.equal(target.proofUserId, "owner");
+  assert.equal((await background.target()).repo, target.repo);
+  assert.deepEqual(background.restores, ["user/algo"]);
+});
+
+test("자동 기록이 꺼져 있으면 제출 시 GitHub에 다시 연결하지 않는다", async () => {
+  const background = worker();
+  background.settings.connected = false;
+  background.settings.consent = null;
+
+  assert.equal(await background.target(), null);
+  assert.deepEqual(background.restores, []);
+});
 
 test("동시에 받은 풀이를 순서대로 올리고 한 건이 실패해도 다음 건을 처리한다", async () => {
   const background = worker();

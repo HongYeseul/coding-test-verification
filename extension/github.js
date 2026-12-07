@@ -385,6 +385,20 @@ function disconnected(message) {
   return error;
 }
 
+let restoring = null;
+export async function restoreGithubConnection(login) {
+  const github = await getGithub();
+  if (github?.login !== login) return false;
+  if (restoring?.login === login) return restoring.result;
+  const active = { login, result: renewQuietly(github).then(Boolean) };
+  restoring = active;
+  try {
+    return await active.result;
+  } finally {
+    if (restoring === active) restoring = null;
+  }
+}
+
 /**
  * 거절된 토큰 대신 창 없이 새 토큰을 받아 간직합니다. 받지 못하면 null입니다.
  *

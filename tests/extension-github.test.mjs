@@ -13,6 +13,7 @@ import {
   GithubError,
   githubState,
   repoNames,
+  restoreGithubConnection,
   uploadSolution,
   uploadTarget,
 } from "../extension/github.js";
@@ -328,6 +329,20 @@ test("토큰이 거절되면 창 없이 새 토큰을 받아 한 번 더 올린�
   assert.equal(opened[0].url.searchParams.get("scopes"), "public_repo");
   assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
   assert.deepEqual(store.session["dojang.github"], { login: "yeseul", token: "gho_new" });
+  assert.equal(store.session["dojang.session"].accessToken, "supabase-access");
+});
+
+test("재시작 후 여러 제출이 연결 복구를 한 번만 요청한다", async () => {
+  const store = fakeStorage({ "dojang.github": { login: "yeseul", repo: REPO } });
+  fakeGithub();
+  const opened = fakeQuietSignIn();
+
+  const results = await Promise.all([restoreGithubConnection("yeseul"), restoreGithubConnection("yeseul")]);
+
+  assert.deepEqual(results, [true, true]);
+  assert.deepEqual(opened.map((flow) => flow.interactive), [false]);
+  assert.deepEqual(store.local["dojang.github"], { login: "yeseul", repo: REPO });
+  assert.equal(store.session["dojang.github"].token, "gho_new");
   assert.equal(store.session["dojang.session"].accessToken, "supabase-access");
 });
 

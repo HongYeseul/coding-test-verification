@@ -39,6 +39,16 @@ export type Release = {
 export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
+    date: "2026-12-07",
+    summary: "브라우저를 다시 시작한 뒤에도 GitHub 연결을 자동으로 복구합니다.",
+    highlights: [
+      "같은 GitHub 계정으로 로그인되어 있으면 첫 제출 때 연결 복구",
+      "문제를 열 때 자동 기록 설정을 읽지 못하면 다시 확인",
+    ],
+  },
+  {
+    surface: "EXTENSION",
+    version: "1.0.0",
     date: "2026-12-04",
     summary: "풀이가 어디에 남는지 확인하고 자동 기록을 켤 수 있습니다.",
     highlights: ["백준 서브태스크 100점 결과도 정답으로 기록"],
