@@ -38,6 +38,15 @@ export type Release = {
 /** 최신이 위로 옵니다. 새 배포를 낼 때 맨 앞에 더합니다. */
 export const RELEASES: Release[] = [
   {
+    surface: "WEB",
+    date: "2026-12-07",
+    summary: "도장 웹 제목과 확장 설치 안내를 정리했습니다.",
+    highlights: [
+      "웹 제목을 도장 | 스터디 활동 기록으로 변경",
+      "받으러 가기 버튼에서 Chrome 웹 스토어로 이동",
+    ],
+  },
+  {
     surface: "EXTENSION",
     date: "2026-12-07",
     summary: "브라우저를 다시 시작한 뒤에도 GitHub 연결을 자동으로 복구합니다.",
