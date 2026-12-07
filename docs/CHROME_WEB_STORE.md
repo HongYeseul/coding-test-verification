@@ -3,7 +3,7 @@
 ## 개발자 계정과 공개 이메일
 
 - **게시용 Google 계정**은 `for.yso.contact@gmail.com`을 사용합니다. 이 계정에 2단계 인증을 설정하고 개발자 등록비를 결제합니다.
-- **게시자 표시 이름**은 `yso`, **확장 프로그램 이름**은 `도장`입니다. 스토어 연락처에는 게시용 계정과 같은 이메일을 입력하고 인증을 완료합니다.
+- **게시자 표시 이름**은 `yso`, **확장 프로그램 이름**은 `도장: 코딩 테스트 풀이 자동 기록`입니다. 스토어 연락처에는 게시용 계정과 같은 이메일을 입력하고 인증을 완료합니다.
 
 [개발자 등록](https://developer.chrome.com/docs/webstore/register) · [계정 설정](https://developer.chrome.com/docs/webstore/set-up-account) · [2단계 인증](https://developer.chrome.com/docs/webstore/program-policies/two-step-verification)
 

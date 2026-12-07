@@ -33,7 +33,7 @@ const monoKr = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "도장",
+  title: "도장 | 스터디 활동 기록",
   description: "초대된 멤버끼리 매일의 인증 기록을 확인하는 공간",
 };
 
