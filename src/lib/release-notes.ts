@@ -13,7 +13,7 @@ import manifest from "../../extension/manifest.json";
 export const EXTENSION_VERSION = manifest.version;
 
 export const EXTENSION_DOWNLOAD_URL =
-  "https://github.com/HongYeseul/coding-test-verification/releases/latest";
+  "https://chromewebstore.google.com/detail/%EB%8F%84%EC%9E%A5/dcgihkihmknleeijlemkkhaofhfkhdhe?hl=ko";
 
 export const GITHUB_RELEASE_URL =
   "https://github.com/HongYeseul/coding-test-verification/releases";
