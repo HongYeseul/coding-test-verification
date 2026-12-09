@@ -36,7 +36,7 @@
   const target = () => request({ type: "capture-target" }).then((result) => result.target);
   const isLeetCode = location.hostname === "leetcode.com";
 
-  function startAttempt(input) {
+  function startAttempt() {
     const id = location.pathname.match(/^\/problems\/([a-z0-9][a-z0-9-]*)(?:\/|$)/)?.[1];
     if (!id) return;
 
@@ -46,7 +46,6 @@
     }
     const attemptId = crypto.randomUUID();
     attempts.set(attemptId, { id, target: target(), expires: now + 5 * 60_000 });
-    if (isLeetCode) console.debug("[도장] 제출 입력 감지", input);
     window.dispatchEvent(new CustomEvent("dojang:submit-start", { detail: { id, attemptId } }));
   }
 
@@ -69,7 +68,7 @@
         if (!["Submit", "제출", "제출 후 채점하기"].includes(label) &&
             !button.matches('[data-e2e-locator="console-submit-button"]')) return;
         if (submit) submit(target());
-        else startAttempt("버튼");
+        else startAttempt();
       }, true);
     },
   };
@@ -81,7 +80,7 @@
     document.addEventListener("keydown", (event) => {
       if (!enabled || !event.isTrusted || event.isComposing || event.repeat ||
           event.key !== "Enter" || !event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      startAttempt("단축키");
+      startAttempt();
     }, true);
   }
 })();

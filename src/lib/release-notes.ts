@@ -40,8 +40,8 @@ export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
     date: "2026-12-09",
-    summary: "Mac에서 LeetCode 풀이를 ⌘ Enter로 제출해도 정답 풀이가 자동으로 기록됩니다.",
-    highlights: ["브라우저 콘솔에서 자동 기록 진행 상태 확인"],
+    summary: "Mac에서 LeetCode 풀이를 ⌘ Enter로 제출했을 때 자동 기록이 누락되던 오류를 수정했습니다.",
+    highlights: [],
   },
   {
     surface: "WEB",

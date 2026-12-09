@@ -53,14 +53,8 @@
       if (target.origin !== "https://leetcode.com") return null;
       if (method.toUpperCase() === "POST") {
         const slug = target.pathname.match(SUBMIT)?.[1];
-        if (!slug) return null;
-        const attemptId = window.dojangTakeSubmission(slug);
-        if (!attemptId) {
-          console.debug("[도장] 제출 요청에 연결된 입력이 없습니다");
-          return null;
-        }
-        console.debug("[도장] 제출 요청 연결");
-        return { slug, attemptId };
+        const attemptId = slug && window.dojangTakeSubmission(slug);
+        if (attemptId) return { slug, attemptId };
       }
       if (method.toUpperCase() === "GET") {
         const id = target.pathname.match(CHECK)?.[1];
@@ -91,7 +85,6 @@
       expires: Date.now() + 5 * 60_000,
       language: typeof lang === "string" ? lang : "",
     });
-    console.debug("[도장] 제출 응답 확인");
   }
 
   /** 채점이 끝난 응답만 봅니다. 정답일 때만 알리고, 끝났으면 짝은 버립니다. */
@@ -100,9 +93,7 @@
     // 채점 중에는 state가 PENDING·STARTED로 옵니다.
     if (!sent || received?.state !== "SUCCESS") return;
     pending.delete(id);
-    const accepted = received.status_msg === "Accepted";
-    console.debug("[도장] 채점 완료", accepted ? "정답" : "정답 아님");
-    if (!accepted) return;
+    if (received.status_msg !== "Accepted") return;
     window.dispatchEvent(
       new CustomEvent("dojang:leetcode-accepted", {
         detail: {
