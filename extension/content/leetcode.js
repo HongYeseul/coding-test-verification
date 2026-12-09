@@ -82,8 +82,13 @@
     if (typeof slug !== "string" || !slug || typeof code !== "string" || !code)
       return;
     const target = await window.dojangRecording.accept(slug, attemptId);
-    if (!target || window.dojangLeetcode !== owner) return;
+    if (window.dojangLeetcode !== owner) return;
+    if (!target) {
+      console.debug("[도장] 제출 시도 또는 기록 대상을 확인하지 못했습니다");
+      return;
+    }
     const link = headingLink(slug);
+    console.debug("[도장] 자동 기록 시작");
     window.dojangCard({
       title: problemTitle(link),
       code,
@@ -92,6 +97,7 @@
       level: problemLevel(link),
       statement: target.destination === "proof" ? null : problemStatement(link),
       target,
+      onStamped: () => console.debug("[도장] 자동 기록 완료"),
       grading: {
         passed: Number.isInteger(grading?.passed) ? grading.passed : null,
         total: Number.isInteger(grading?.total) ? grading.total : null,

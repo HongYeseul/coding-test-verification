@@ -38,6 +38,12 @@ export type Release = {
 /** 최신이 위로 옵니다. 새 배포를 낼 때 맨 앞에 더합니다. */
 export const RELEASES: Release[] = [
   {
+    surface: "EXTENSION",
+    date: "2026-12-09",
+    summary: "Mac에서 LeetCode 풀이를 ⌘ Enter로 제출해도 정답 풀이가 자동으로 기록됩니다.",
+    highlights: ["브라우저 콘솔에서 자동 기록 진행 상태 확인"],
+  },
+  {
     surface: "WEB",
     date: "2026-12-07",
     summary: "도장 웹 제목과 확장 설치 안내를 정리했습니다.",
@@ -48,6 +54,7 @@ export const RELEASES: Release[] = [
   },
   {
     surface: "EXTENSION",
+    version: "1.0.1",
     date: "2026-12-07",
     summary: "브라우저를 다시 시작한 뒤에도 GitHub 연결을 자동으로 복구합니다.",
     highlights: [
