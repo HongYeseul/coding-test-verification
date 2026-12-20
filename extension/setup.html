@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="setup.css" />
+    <title>도장 시작하기</title>
+  </head>
+  <body class="setup-page">
+    <header class="setup-header">
+      <span id="seal" class="seal" aria-hidden="true"></span>
+      <strong>도장</strong>
+    </header>
+    <main class="setup-content">
+      <div id="setup-form">
+        <div class="setup-intro">
+          <h1>도장 시작하기</h1>
+          <p>설정을 마치면 정답 제출 시 풀이를 자동으로 기록할 수 있습니다.</p>
+        </div>
+        <p id="loading" role="status">설정을 불러오는 중…</p>
+        <section id="settings" class="setup-panel" hidden>
+          <fieldset id="destination" class="setup-section">
+            <legend><span class="step" aria-hidden="true">1</span> 정답 제출 시</legend>
+            <label class="setup-choice">
+              <input type="radio" name="destination" value="github" checked />
+              <span><strong>GitHub 커밋만</strong><small>풀이를 공개 저장소에 올립니다.</small></span>
+            </label>
+            <label class="setup-choice">
+              <input type="radio" name="destination" value="proof" />
+              <span><strong>도장만 찍기</strong><small>내 활동과 참여 중인 코딩 스터디에 기록합니다.</small></span>
+            </label>
+            <label class="setup-choice">
+              <input type="radio" name="destination" value="both" />
+              <span><strong>GitHub 커밋 + 도장 찍기</strong><small>저장소와 내 활동에 함께 기록합니다.</small></span>
+            </label>
+          </fieldset>
+          <section class="setup-section" aria-labelledby="account-heading">
+            <h2 id="account-heading"><span class="step" aria-hidden="true">2</span> GitHub 계정 연결</h2>
+            <div class="setup-account" id="account" hidden>
+              <strong id="account-name"></strong>
+              <button id="signout" class="ghost" type="button" hidden>로그아웃</button>
+            </div>
+            <button id="connect" class="primary" type="button" hidden>GitHub로 로그인</button>
+            <div id="repo-settings" hidden>
+              <div class="repo-header">
+                <label for="repo">공개 저장소</label>
+                <a id="repo-link" target="_blank" rel="noopener" hidden>저장소 열기 ↗</a>
+              </div>
+              <select id="repo" disabled>
+                <option value="">로그인 후 저장소 선택</option>
+              </select>
+              <div id="create" hidden>
+                <label for="repo-name">새 저장소 이름</label>
+                <div class="create-row">
+                  <input id="repo-name" maxlength="100" placeholder="예: algorithms" />
+                  <button id="create-button" type="button">만들기</button>
+                </div>
+              </div>
+            </div>
+            <a id="profile-link" class="profile-link" target="_blank" rel="noopener" hidden>내 활동 기록 ↗</a>
+            <p id="status" role="status" aria-live="polite" hidden></p>
+          </section>
+          <section class="setup-section" aria-labelledby="recording-heading">
+            <h2 id="recording-heading"><span class="step" aria-hidden="true">3</span> 자동 기록</h2>
+            <label class="setup-recording">
+              <span><strong>자동 기록 켜기</strong><small id="recording-details">지원 사이트에서 직접 제출한 정답을 감지합니다.</small></span>
+              <input id="recording" type="checkbox" role="switch" aria-describedby="recording-details" disabled />
+            </label>
+          </section>
+          <div class="setup-actions">
+            <button id="setup-later" class="ghost" type="button">나중에 설정</button>
+            <button id="setup-finish" class="primary" type="button" disabled>설정 완료</button>
+          </div>
+        </section>
+        <p class="setup-pin">도장 아이콘을 브라우저 도구 모음에 고정하면 설정을 쉽게 바꿀 수 있습니다.</p>
+      </div>
+      <section id="setup-success" class="setup-success" hidden aria-live="polite">
+        <div id="success-seal" class="seal" aria-hidden="true"></div>
+        <h1>설정이 완료되었습니다</h1>
+        <p>지원 사이트에서 정답을 제출하면 선택한 곳에 자동으로 기록됩니다.</p>
+        <dl class="setup-summary" id="setup-summary"></dl>
+        <p>백준 · 프로그래머스 · LeetCode · NeetCode</p>
+        <button id="setup-close" class="primary" type="button">닫기</button>
+      </section>
+    </main>
+    <script src="seal.js"></script>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

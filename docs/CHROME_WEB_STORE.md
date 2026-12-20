@@ -19,7 +19,7 @@
 
 ## 스토어 소개 문구 초안
 
-코딩 테스트에서 정답을 맞히면 풀이를 GitHub 공개 저장소에 올리거나 내 활동에 도장을 찍습니다. 두 가지를 함께 쓸 수도 있습니다. 팝업에서 기록할 곳을 고르고 **자동 기록 켜기**를 선택해주세요.
+코딩 테스트에서 정답을 맞히면 풀이를 GitHub 공개 저장소에 올리거나 내 활동에 도장을 찍습니다. 두 가지를 함께 쓸 수도 있습니다. 설치 후 열리는 설정 화면에서 기록할 곳을 고르고 **자동 기록 켜기**를 선택해주세요.
 
 도장 웹에서 내 풀이를 다시 볼 수 있습니다. 코딩 스터디에 참여하면 멤버들이 남긴 코드도 확인할 수 있습니다. [도장 웹](https://coding-test-verification.vercel.app/)
 
@@ -63,7 +63,7 @@
 
 ### Test instructions 입력 초안
 
-1. Open the Dojang extension popup. Under **정답 제출 시**, select **도장만 찍기** (record a stamp) and sign in with GitHub. Read the data disclosure and check **자동 기록 켜기** (enable automatic recording). No repository is needed in this mode.
+1. Open the setup tab that appears after installation or the Dojang extension popup. Under **정답 제출 시**, select **도장만 찍기** (record a stamp) and sign in with GitHub. Read the data disclosure and check **자동 기록 켜기** (enable automatic recording). No repository is needed in this mode.
 2. On a supported coding platform, open a practice problem and submit your own solution using the site's usual submission button. When the site accepts the solution, Dojang shows a result card. Open the link on that card to see the record under **내 활동** (My activity).
 3. To test GitHub upload, select **GitHub 커밋만**, connect GitHub, and select a public repository you own. Enable automatic recording again, submit an accepted solution, and open the committed files from the result card.
 4. To test both actions together, select **GitHub 커밋 + 도장 찍기**, enable automatic recording again, and submit a new accepted solution. The card shows both results.

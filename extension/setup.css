@@ -1,0 +1,306 @@
+body.setup-page {
+  width: auto;
+  min-height: 100vh;
+  padding: 0;
+}
+
+.setup-header {
+  margin: 0;
+  padding: 8px clamp(16px, 4vw, 32px);
+  font-size: 20px;
+}
+
+.setup-content {
+  max-width: 570px;
+  padding: 18px 20px 24px;
+  margin: 0 auto;
+}
+
+.setup-page h1 {
+  margin: 0 0 6px;
+  font: 700 28px/1.4 "Noto Serif KR", "AppleMyungjo", serif;
+  letter-spacing: -0.035em;
+}
+
+.setup-intro {
+  margin-bottom: 14px;
+}
+
+.setup-intro p,
+.setup-success p {
+  margin: 0;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.setup-panel,
+.setup-summary {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.setup-section {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setup-section h2,
+.setup-section legend {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.step {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13px;
+}
+
+.setup-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 12px;
+  margin: 0 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+
+.setup-choice:has(input:checked) {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+.setup-choice:last-child {
+  margin-bottom: 0;
+}
+
+.setup-choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0;
+  accent-color: var(--brand);
+}
+
+.setup-choice strong,
+.setup-recording strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.setup-page small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.setup-account:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-control);
+  background: var(--brand-soft);
+}
+
+.setup-account strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--brand);
+}
+
+.setup-account .ghost {
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.setup-account:not([hidden]) + #connect:not([hidden]) {
+  margin-top: 10px;
+}
+
+.setup-page #repo-settings {
+  margin-top: 8px;
+}
+
+.setup-page #repo {
+  margin-bottom: 0;
+}
+
+.setup-page select:disabled {
+  color: var(--sub);
+}
+
+.create-row {
+  display: flex;
+  gap: 8px;
+}
+
+.setup-page #create {
+  margin-top: 12px;
+}
+
+.create-row input {
+  min-width: 0;
+  margin: 0;
+}
+
+.create-row button {
+  width: auto;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.setup-page #profile-link:not([hidden]) {
+  margin-top: 8px;
+}
+
+.setup-page #status {
+  margin-top: 8px;
+}
+
+.setup-recording {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+}
+
+.setup-recording input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--line);
+  cursor: pointer;
+}
+
+.setup-recording input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.16s;
+}
+
+.setup-recording input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.setup-recording input:checked {
+  background: var(--primary);
+}
+
+.setup-recording input:checked::before {
+  transform: translateX(18px);
+}
+
+.setup-recording input:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.setup-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.setup-actions .ghost {
+  color: var(--sub);
+}
+
+.setup-actions .primary,
+.setup-success button {
+  width: auto;
+  min-width: 122px;
+  padding: 8px 14px;
+}
+
+.setup-page .primary:disabled {
+  border-color: var(--line);
+  background: var(--canvas);
+  color: var(--sub);
+}
+
+.setup-pin {
+  margin: 12px 6px 0;
+  color: var(--sub);
+  font-size: 12px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.setup-success {
+  padding: 36px 0;
+  text-align: center;
+}
+
+.setup-success .seal {
+  justify-content: center;
+  margin: 0 auto 18px;
+}
+
+.setup-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  margin: 24px 0 18px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.setup-summary dt {
+  color: var(--sub);
+}
+
+.setup-summary dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.setup-success button {
+  margin-top: 24px;
+}
+
+@media (max-width: 410px) {
+  .setup-content { padding: 20px 12px; }
+  .setup-panel, .setup-summary { padding: 15px; }
+  .setup-page h1 { font-size: 26px; }
+}

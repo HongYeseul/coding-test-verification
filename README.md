@@ -26,9 +26,9 @@
 백준·프로그래머스·LeetCode·NeetCode에서 정답을 맞히면 크롬 확장이 선택한 동작을 자동으로 실행합니다.
 
 1. [Chrome 웹스토어](https://chromewebstore.google.com/detail/%EB%8F%84%EC%9E%A5/dcgihkihmknleeijlemkkhaofhfkhdhe?hl=ko)에서 `Chrome에 추가`를 누릅니다. ZIP으로 설치한 도장이 있다면 [설치 전환 안내](extension/README.md#zip으로-설치한-경우)를 확인합니다.
-2. 크롬에서 도장 아이콘을 누릅니다. `정답 제출 시`에서 `도장만 찍기`, `GitHub 커밋만`, `GitHub 커밋 + 도장 찍기` 중 하나를 고릅니다.
+2. 설치 후 열리는 설정 화면의 `정답 제출 시`에서 `도장만 찍기`, `GitHub 커밋만`, `GitHub 커밋 + 도장 찍기` 중 하나를 고릅니다.
 3. GitHub로 로그인합니다. GitHub에 풀이를 올리려면 공개 저장소를 선택합니다.
-4. **자동 기록 켜기**를 선택합니다. 평소처럼 문제를 제출하면 정답일 때 결과 카드가 뜹니다.
+4. **자동 기록 켜기**를 선택하고 **설정 완료**를 누릅니다. 평소처럼 문제를 제출하면 정답일 때 결과 카드가 뜹니다.
 
 ![정답 제출 후 내 활동에 도장이 찍혔음을 보여주는 크롬 확장 결과 카드](docs/screenshots/readme-stamp-result.png)
 

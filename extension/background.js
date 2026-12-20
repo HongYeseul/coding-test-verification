@@ -107,8 +107,22 @@ const bojKinds = new Map([
   ["boj-match", "status"], ["boj-finish", "status"],
 ]);
 
+async function openInitialSetup({ reason }) {
+  if (reason !== "install" && reason !== "update") return;
+  if ((await storageReady) === false) return;
+  const local = chrome.storage.local;
+  const saved = await local.get(["dojang.setupShown", "dojang.recording", "dojang.github", "dojang.proofGroup"]);
+  if (saved["dojang.setupShown"]) return;
+  // 기존 사용자가 직접 설정했거나 기록을 꺼 둔 경우에는 다시 안내하지 않습니다.
+  if (reason === "update" && (Object.hasOwn(saved, "dojang.recording") ||
+      saved["dojang.github"]?.repo || saved["dojang.proofGroup"])) return;
+  await chrome.tabs.create({ url: chrome.runtime.getURL("setup.html") });
+  await local.set({ "dojang.setupShown": true });
+}
+
 chrome.runtime.onInstalled.addListener((details) => {
   void injectIntoOpenTabs(details);
+  void openInitialSetup(details).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener((tabId) => void clearBaekjoonTab(tabId).catch(() => {}));
 
@@ -212,16 +226,17 @@ const TASKS = new Map([
   ],
 ]);
 
-const popupOnly = new Set(["github-state", "disconnect-github", "choose-destination", "set-recording", "choose-repo", "create-repo", "list-repos"]);
+const settingsOnly = new Set(["github-state", "disconnect-github", "choose-destination", "set-recording", "choose-repo", "create-repo", "list-repos"]);
 const contentOnly = new Set(["push-code", "submit-proof"]);
 
 function messageTask(message, sender) {
   const type = message?.type;
   if (sender.id !== chrome.runtime.id) return null;
   const popup = sender.url === chrome.runtime.getURL("popup.html") && !sender.tab;
-  if (popup) return contentOnly.has(type) ? null : TASKS.get(type);
+  const setup = sender.url === chrome.runtime.getURL("setup.html") && Number.isInteger(sender.tab?.id) && sender.frameId === 0;
+  if (popup || setup) return contentOnly.has(type) ? null : TASKS.get(type);
   const source = page(sender);
-  if (!source || popupOnly.has(type)) return null;
+  if (!source || settingsOnly.has(type)) return null;
   if (type === "capture-enabled") return { run: async () => ({ enabled: Boolean(await recordingConsent()) }) };
   if (type === "capture-target" && source.id) return { run: async () => ({ target: await captureTarget() }) };
   if (bojKinds.has(type)) {

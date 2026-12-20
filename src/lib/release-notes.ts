@@ -39,6 +39,13 @@ export type Release = {
 export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
+    date: "2026-12-21",
+    summary: "설치 후 초기 설정 화면에서 GitHub 로그인과 자동 기록 설정을 진행할 수 있습니다.",
+    highlights: [],
+  },
+  {
+    surface: "EXTENSION",
+    version: "1.0.2",
     date: "2026-12-09",
     summary: "Mac에서 LeetCode 풀이를 ⌘ Enter로 제출했을 때 자동 기록이 누락되던 오류를 수정했습니다.",
     highlights: [],

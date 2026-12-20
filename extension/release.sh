@@ -50,7 +50,7 @@ files = {
     *manifest["icons"].values(),
     "auth.js", "baekjoon-pending.js", "config.js", "errors.js", "github.js",
     "inject.js", "popup.css", "popup.js", "proofs.js", "seal.js",
-    "solution-files.js", "statement.js", "storage.js", "updates.js",
+    "setup.html", "setup.css", "solution-files.js", "statement.js", "storage.js", "updates.js",
 }
 for entry in manifest["content_scripts"]:
     files.update(entry.get("js", []))

@@ -9,13 +9,16 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const ID = "dojang";
 const popup = { id: ID, url: "chrome-extension://dojang/popup.html" };
+const setup = { id: ID, url: "chrome-extension://dojang/setup.html", tab: { id: 2 }, frameId: 0 };
 const tab = { id: ID, tab: { id: 1 }, frameId: 0, url: "https://leetcode.com/problems/two-sum/submissions/" };
 const problemUrl = "https://leetcode.com/problems/two-sum";
 const recordKey = "00000000-0000-4000-8000-000000000000";
 const title = "Two Sum";
 
-function worker() {
+function worker(localSettings = {}) {
   let listener;
+  let onInstalled;
+  const openedTabs = [];
   const started = [];
   const finishes = [];
   const settings = { consent: "consent", destination: "both", proofUserId: "owner", repo: "user/algo", connected: true };
@@ -26,10 +29,21 @@ function worker() {
       runtime: {
         id: ID,
         getURL: (path) => `chrome-extension://${ID}/${path}`,
-        onInstalled: { addListener: () => {} },
+        getManifest: () => ({ content_scripts: [] }),
+        onInstalled: { addListener: (callback) => { onInstalled = callback; } },
         onMessage: { addListener: (callback) => { listener = callback; } },
       },
-      tabs: { onRemoved: { addListener: () => {} } },
+      tabs: {
+        onRemoved: { addListener: () => {} },
+        create: async ({ url }) => { openedTabs.push(url); },
+        query: async () => [],
+      },
+      storage: {
+        local: {
+          get: async (keys) => Object.fromEntries(keys.filter((key) => Object.hasOwn(localSettings, key)).map((key) => [key, localSettings[key]])),
+          set: async (values) => { Object.assign(localSettings, values); },
+        },
+      },
     },
     protectStorage: async () => {},
     recordingConsent: async () => settings.consent,
@@ -39,10 +53,10 @@ function worker() {
       return new Promise((resolve, reject) => finishes.push({ resolve, reject }));
     },
     signOut: async () => {},
-    chooseRepoByName: async () => {},
-    connectGithub: async () => {},
+    chooseRepoByName: async (repo) => { settings.repo = repo; return { repo }; },
+    connectGithub: async () => { settings.connected = true; return { login: "user", repo: settings.repo }; },
     disconnectGithub: async () => {},
-    createAndChooseRepo: async () => {},
+    createAndChooseRepo: async (name) => { settings.repo = `user/${name}`; return { repo: settings.repo }; },
     githubState: async () => ({ githubLogin: "user", connected: settings.connected, repo: settings.repo }),
     restoreGithubConnection: async () => {
       restores.push(settings.repo);
@@ -53,6 +67,10 @@ function worker() {
     repoNames: async () => ({}),
     proofState: async () => ({ destination: settings.destination, proofUserId: settings.proofUserId }),
     chooseDestination: async ({ destination }) => ({ destination }),
+    setRecording: async ({ enabled }) => {
+      settings.consent = enabled ? "consent" : null;
+      return { enabled };
+    },
     connectProof: async () => ({ proofUserId: "owner" }),
     submitProof: async ({ expectedUserId }) => ({ expectedUserId, groupCount: 2 }),
     readable: (error) => error.message,
@@ -61,7 +79,11 @@ function worker() {
   const send = (message, reply = () => {}, sender = tab) => listener(message, sender, reply);
   const request = (message, sender) => new Promise((resolve) => send(message, resolve, sender));
   const target = async () => (await request({ type: "capture-target" })).target;
-  return { started, finishes, settings, send, request, target, restores };
+  const install = async (reason) => {
+    onInstalled({ reason });
+    await flush();
+  };
+  return { started, finishes, settings, send, request, target, restores, install, openedTabs, localSettings };
 }
 
 test("브라우저 재시작 뒤 첫 제출에서 기존 GitHub와 도장 연결을 복구한다", async () => {
@@ -158,4 +180,56 @@ test("지원하는 문제의 최상위 탭에서 온 기록 요청만 처리한�
   assert.equal(background.send({ ...message, code: [] }), false);
   assert.equal(background.send({ type: "set-recording", enabled: true }), false);
   assert.deepEqual(background.started, []);
+});
+
+
+test("신규 설치 시 설정 탭을 한 번 열고 이후 업데이트에서는 반복하지 않는다", async () => {
+  const background = worker();
+  await background.install("install");
+  assert.deepEqual(background.openedTabs, [setup.url]);
+  assert.equal(background.localSettings["dojang.setupShown"], true);
+  await background.install("update");
+  assert.deepEqual(background.openedTabs, [setup.url]);
+});
+
+test("업데이트 시 설치만 해 둔 사용자에게만 설정 탭을 한 번 열어준다", async () => {
+  const unconfigured = worker();
+  await unconfigured.install("chrome_update");
+  assert.deepEqual(unconfigured.openedTabs, []);
+  await unconfigured.install("update");
+  assert.deepEqual(unconfigured.openedTabs, [setup.url]);
+  await unconfigured.install("update");
+  assert.deepEqual(unconfigured.openedTabs, [setup.url]);
+
+  for (const saved of [
+    { "dojang.recording": "consent" },
+    { "dojang.recording": null },
+    { "dojang.github": { repo: { owner: "user", name: "algo" } } },
+    { "dojang.proofGroup": { login: "user" } },
+  ]) {
+    const configured = worker(saved);
+    await configured.install("update");
+    assert.deepEqual(configured.openedTabs, []);
+  }
+});
+
+test("확장의 최상위 설정 탭은 실제 설정 요청을 처리하고 풀이 제출 요청은 거절한다", async () => {
+  const background = worker();
+  background.settings.consent = null;
+  background.settings.connected = false;
+  assert.equal((await background.request({ type: "github-state" }, setup)).repo, "user/algo");
+  assert.equal((await background.request({ type: "connect-github" }, setup)).login, "user");
+  assert.equal((await background.request({ type: "connect-proof" }, setup)).proofUserId, "owner");
+  assert.equal((await background.request({ type: "choose-repo", repo: "user/solutions" }, setup)).repo, "user/solutions");
+  assert.equal((await background.request({ type: "create-repo", name: "algorithms" }, setup)).repo, "user/algorithms");
+  assert.equal((await background.request({ type: "set-recording", enabled: true }, setup)).enabled, true);
+  assert.equal(background.send({ type: "push-code", code: "solution" }, () => {}, setup), false);
+  for (const sender of [
+    { ...setup, id: "another-extension" },
+    { ...setup, frameId: 1 },
+    { ...setup, url: "https://example.org/setup.html" },
+    { id: ID, url: setup.url },
+  ]) {
+    assert.equal(background.send({ type: "set-recording", enabled: true }, () => {}, sender), false);
+  }
 });
