@@ -19,11 +19,20 @@
 
 ## 스토어 소개 문구 초안
 
-코딩 테스트에서 정답을 맞히면 풀이를 GitHub 공개 저장소에 올리거나 내 활동에 도장을 찍습니다. 두 가지를 함께 쓸 수도 있습니다. 설치 후 열리는 설정 화면에서 기록할 곳을 고르고 **자동 기록 켜기**를 선택해주세요.
+- GitHub 커밋만
+  선택한 공개 저장소에 풀이 코드와 README를 올립니다.
+- 도장만 찍기
+  내 활동에 풀이를 남기고 참여 중인 코딩 스터디에서 풀이를 공유합니다.
+- GitHub 커밋 + 도장 찍기
+  두 곳에 함께 기록합니다.
 
-도장 웹에서 내 풀이를 다시 볼 수 있습니다. 코딩 스터디에 참여하면 멤버들이 남긴 코드도 확인할 수 있습니다. [도장 웹](https://coding-test-verification.vercel.app/)
+설치 후 열리는 설정 화면에서 기록 방식을 선택하고 GitHub로 로그인한 뒤 자동 기록을 켜주세요.
 
-백준, 프로그래머스, LeetCode, NeetCode를 지원합니다.
+지원 사이트
+백준, 프로그래머스, LeetCode, NeetCode
+
+도장 웹
+https://coding-test-verification.vercel.app
 
 - 대시보드의 홈페이지 URL에도 도장 웹 주소를 입력합니다.
 - [128×128 아이콘](../extension/icons/icon128.png)과 [640×400 도장 완료 화면](screenshots/chrome-store-stamp.png)을 올립니다. 화면은 기존 도장 결과 화면에서 바깥 여백을 맞춘 이미지입니다. [스토어 이미지 요건](https://developer.chrome.com/docs/webstore/cws-dashboard-listing#graphic-assets)
