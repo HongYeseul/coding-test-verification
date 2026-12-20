@@ -40,6 +40,13 @@ export const RELEASES: Release[] = [
   {
     surface: "EXTENSION",
     date: "2026-12-21",
+    summary: "자동 커밋 메시지에서 도장 저장소 주소를 제거했습니다.",
+    highlights: [],
+  },
+  {
+    surface: "EXTENSION",
+    version: "1.0.3",
+    date: "2026-12-21",
     summary: "설치 후 초기 설정 화면에서 GitHub 로그인과 자동 기록 설정을 진행할 수 있습니다.",
     highlights: [],
   },

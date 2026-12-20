@@ -7,14 +7,9 @@
  * LeetCode는 재게시를 허용하는 공식 안내를 확인하지 못했으므로 허용된 콘텐츠로 안내하지 않습니다.
  * NeetCode 설명과 다른 사람의 풀이·채점용 테스트케이스는 싣지 않습니다.
  */
-import { CONFIG } from "./config.js";
 import { statementMarkdown } from "./statement.js";
 
-/**
- * 커밋 본문 끝에 남기는 한 줄입니다. 저장소를 보는 사람도 어느 서비스가 올린 커밋인지 알 수
- * 있게 합니다. 주소는 설정을 따라가 로컬에서 올린 커밋에는 로컬 주소가 남습니다.
- */
-const SIGNATURE = `Auto-committed by 도장 (${CONFIG.appUrl})`;
+const SIGNATURE = "Auto-committed by 도장";
 
 /**
  * 문제 주소를 폴더로 바꾸는 규칙입니다. 주소는 감지 스크립트가 저장 형식으로 다듬어 넘깁니다.

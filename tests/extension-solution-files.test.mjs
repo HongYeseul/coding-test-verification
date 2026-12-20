@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { CONFIG } from "../extension/config.js";
 import { gradingSummary, solutionFiles } from "../extension/solution-files.js";
 
 /**
@@ -20,7 +19,7 @@ const NEETCODE = "https://neetcode.io/problems/duplicate-integer";
 const LEETCODE = "https://leetcode.com/problems/two-sum";
 
 /** 커밋 본문 맨 끝 줄입니다. 저장소를 보는 사람에게 어느 서비스가 올렸는지 알립니다. */
-const SIGNATURE = `Auto-committed by 도장 (${CONFIG.appUrl})`;
+const SIGNATURE = "Auto-committed by 도장";
 
 /** 프로그래머스 채점 표의 통과 칸 글자입니다. 백준허브가 읽는 것과 같은 칸입니다. */
 const CELLS = [
@@ -228,7 +227,7 @@ test("커밋 본문 끝에 어느 서비스가 올렸는지 남기고 첫 줄에
   assert.doesNotMatch(lines[0], /도장|Auto-committed/);
   assert.equal(lines.at(-1), SIGNATURE);
   assert.equal(lines.at(-2), "");
-  assert.equal(SIGNATURE, "Auto-committed by 도장 (https://github.com/HongYeseul/coding-test-verification)");
+  assert.doesNotMatch(message, /HongYeseul\/coding-test-verification/);
 });
 
 test("파일 이름은 언어를 따르고, 모르는 언어는 코드를 잃지 않도록 txt로 둔다", () => {
