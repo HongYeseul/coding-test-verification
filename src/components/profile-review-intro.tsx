@@ -8,7 +8,7 @@ import {
   REVIEW_INTRO_DISMISSED,
   reviewIntroCheckedDay,
   reviewIntroKey,
-  shouldCheckReviewIntro,
+  reviewIntroStatus,
 } from "@/lib/review-intro";
 import { studyToday } from "@/lib/study-day";
 
@@ -30,18 +30,25 @@ export function ProfileReviewIntro({ userId, menuOpen, onClose }: {
   const today = studyToday();
   const read = useCallback(() => {
     try {
-      return shouldCheckReviewIntro(localStorage.getItem(key), today);
+      const saved = localStorage.getItem(key);
+      let availableDay: string | null = null;
+      try {
+        availableDay = sessionStorage.getItem(key);
+      } catch {
+        // 세션 저장소를 쓸 수 없어도 추천 여부를 확인할 수 있습니다.
+      }
+      return reviewIntroStatus(saved, availableDay, today);
     } catch {
       // 안내를 닫아도 기억할 수 없는 브라우저에서는 표시하지 않습니다.
-      return false;
+      return "hidden" as const;
     }
   }, [key, today]);
-  const shouldCheck = useSyncExternalStore(subscribe, read, () => false);
-  const [available, setAvailable] = useState(false);
+  const status = useSyncExternalStore(subscribe, read, () => "hidden" as const);
+  const [availableDay, setAvailableDay] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (!shouldCheck) return;
+    if (status !== "check") return;
     const controller = new AbortController();
     // 안내를 이미 닫았거나 오늘 후보가 없던 사용자는 서버에 요청하지 않습니다.
     void fetch("/api/profile/review-intro", {
@@ -52,9 +59,15 @@ export function ProfileReviewIntro({ userId, menuOpen, onClose }: {
       const result = await response.json();
       if (controller.signal.aborted) return;
       if (result.available === true) {
-        setAvailable(true);
+        setAvailableDay(today);
+        try {
+          sessionStorage.setItem(key, today);
+          window.dispatchEvent(new Event(REVIEW_INTRO_CHANGE_EVENT));
+        } catch {
+          // 세션 저장에 실패해도 현재 화면에서는 안내를 표시합니다.
+        }
       } else if (result.available === false) {
-        setAvailable(false);
+        setAvailableDay(null);
         try {
           // 다른 탭에서 닫은 안내를 이전 요청이 덮어쓰지 않도록 합니다.
           if (localStorage.getItem(key) !== REVIEW_INTRO_DISMISSED) {
@@ -67,7 +80,7 @@ export function ProfileReviewIntro({ userId, menuOpen, onClose }: {
       }
     }).catch(() => {});
     return () => controller.abort();
-  }, [key, shouldCheck, today]);
+  }, [key, status, today]);
 
   function dismiss() {
     setDismissed(true);
@@ -79,7 +92,8 @@ export function ProfileReviewIntro({ userId, menuOpen, onClose }: {
     }
   }
 
-  if (!shouldCheck || !available || dismissed || menuOpen) return null;
+  const available = status === "available" || availableDay === today;
+  if (status === "hidden" || !available || dismissed || menuOpen) return null;
 
   return (
     <aside

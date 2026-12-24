@@ -14,3 +14,9 @@ export function reviewIntroCheckedDay(day: string) {
 export function shouldCheckReviewIntro(saved: string | null, today: string) {
   return saved !== REVIEW_INTRO_DISMISSED && saved !== reviewIntroCheckedDay(today);
 }
+
+/** 같은 탭에서 확인한 추천 여부는 학습일이 바뀔 때까지만 사용합니다. */
+export function reviewIntroStatus(saved: string | null, availableDay: string | null, today: string) {
+  if (!shouldCheckReviewIntro(saved, today)) return "hidden";
+  return availableDay === today ? "available" : "check";
+}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 
-import { reviewIntroKey, reviewIntroCheckedDay, shouldCheckReviewIntro, REVIEW_INTRO_DISMISSED } from "../src/lib/review-intro.ts";
+import { reviewIntroKey, reviewIntroCheckedDay, reviewIntroStatus, shouldCheckReviewIntro, REVIEW_INTRO_DISMISSED } from "../src/lib/review-intro.ts";
 
 test("복습 안내는 사용자별로 저장하며 출시일과 관계없이 처음 접속한 사용자에게 표시할 수 있다", () => {
   assert.notEqual(reviewIntroKey("first"), reviewIntroKey("second"));
@@ -20,6 +20,17 @@ test("오늘 후보가 없던 사용자에게는 같은 날 재조회하지 않�
   const saved = reviewIntroCheckedDay("2026-12-24");
   assert.equal(shouldCheckReviewIntro(saved, "2026-12-24"), false);
   assert.equal(shouldCheckReviewIntro(saved, "2026-12-25"), true);
+});
+
+test("오늘 확인한 추천 여부는 내 그룹과 그룹 상세를 이동해도 재사용하고 다음날 다시 확인한다", () => {
+  assert.equal(reviewIntroStatus(null, null, "2026-12-24"), "check");
+  assert.equal(reviewIntroStatus(null, "2026-12-24", "2026-12-24"), "available");
+  assert.equal(reviewIntroStatus(null, "2026-12-24", "2026-12-25"), "check");
+});
+
+test("안내를 닫았거나 오늘 후보가 없으면 세션에 추천 여부가 남아 있어도 표시하지 않는다", () => {
+  assert.equal(reviewIntroStatus(REVIEW_INTRO_DISMISSED, "2026-12-24", "2026-12-24"), "hidden");
+  assert.equal(reviewIntroStatus(reviewIntroCheckedDay("2026-12-24"), "2026-12-24", "2026-12-24"), "hidden");
 });
 
 function loadRoute({ configured = true, userId = "my-user", authError = null, recommendations = [] } = {}) {

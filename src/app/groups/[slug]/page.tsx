@@ -599,7 +599,7 @@ export default async function GroupPage({
   });
 
   return (
-    <AppShell user={user} profile={profileById.get(user.id) ?? null}>
+    <AppShell user={user} profile={profileById.get(user.id) ?? null} showReviewIntro>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-1">

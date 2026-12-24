@@ -192,7 +192,8 @@ function weekOverview({
 
 test("그룹과 내 멤버십을 한 번에 조회하고 활성 여부를 확인한다", async (t) => {
   const { calls, render } = await renderGroup(t);
-  await render();
+  const page = await render();
+  assert.equal(page.props.showReviewIntro, true);
   const groupCall = calls[0];
   assert.equal(groupCall.table, "groups");
   assert.match(groupCall.columns, /viewer_membership:group_members!/);
