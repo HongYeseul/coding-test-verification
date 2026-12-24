@@ -89,10 +89,11 @@ async function renderGroup(
               name: "스터디",
               is_coding_study: isCodingStudy,
               requires_photo: requiresPhoto,
+              viewer_membership: status ? [{ role, status, goal_minutes: null }] : [],
             },
             group_members: single
               ? { role, status }
-              : [{ user_id: "user", role, status }],
+              : [{ user_id: "user", role, status, profile: profiles.find((profile) => profile.id === "user") ?? null }],
             proofs,
             profiles,
             proof_reviews: [],
@@ -122,7 +123,7 @@ async function renderGroup(
       // 웹훅은 켜졌는지만 돌려주는 불리언입니다.
       if (name === "has_group_webhook")
         return Promise.resolve({ data: false, error: null });
-      return Promise.resolve({ data: overview, error: null });
+      return Promise.resolve(overview).then((data) => ({ data, error: null }));
     },
   };
   globalThis.__groupPageImports = {
@@ -189,20 +190,61 @@ function weekOverview({
   };
 }
 
-test("초대코드 조회는 프로필 조회가 끝날 때까지 기다리지 않는다", async (t) => {
+test("그룹과 내 멤버십을 한 번에 조회하고 활성 여부를 확인한다", async (t) => {
   const { calls, render } = await renderGroup(t);
   await render();
-  assert.ok(
-    calls.findIndex((c) => c.table === "group_invite_codes") <
-      calls.findIndex((c) => c.table === "profiles"),
-  );
+  const groupCall = calls[0];
+  assert.equal(groupCall.table, "groups");
+  assert.match(groupCall.columns, /viewer_membership:group_members!/);
+  assert.deepEqual(groupCall.filters, [
+    ["eq", "slug", "study"],
+    ["eq", "viewer_membership.user_id", "user"],
+  ]);
 });
 
-test("프로필 조회에 닉네임, GitHub 아이디, 한 줄 소개, 사진을 함께 가져온다", async (t) => {
+test("멤버 목록과 프로필을 함께 조회한다", async (t) => {
   const { calls, render } = await renderGroup(t);
   await render();
-  const profileCall = calls.find((c) => c.table === "profiles");
-  assert.equal(profileCall.columns, "id, display_name, bio, github_login, avatar_url");
+  const membershipCall = calls.find((c) => c.table === "group_members");
+  assert.match(membershipCall.columns, /profile:profiles!group_members_user_id_fkey\(id, display_name, bio, github_login, avatar_url\)/);
+  assert.equal(calls.some((c) => c.table === "profiles"), false);
+});
+
+test("기본 화면의 기록과 초대코드는 현황판 응답을 기다리지 않는다", async (t) => {
+  let resolveOverview;
+  const overview = new Promise((resolve) => { resolveOverview = resolve; });
+  const { calls, rpcCalls, render } = await renderGroup(t, { overview });
+  const pending = render();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(rpcCalls.some((call) => call.name === "get_group_overview"));
+    assert.ok(calls.some((call) => call.countMode === "exact"));
+    assert.ok(calls.some((call) => call.table === "group_invite_codes"));
+    assert.ok(calls.some(isProblemQuery));
+  } finally {
+    resolveOverview(weekOverview());
+    await pending;
+  }
+  assert.equal(calls.length + rpcCalls.length, 8);
+});
+
+test("주간 기간 필터는 현황판의 확정된 주를 기다린다", async (t) => {
+  let resolveOverview;
+  const overview = new Promise((resolve) => { resolveOverview = resolve; });
+  const { calls, render } = await renderGroup(t, {
+    overview,
+    searchParams: { proofPeriod: "week" },
+  });
+  const pending = render();
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(calls.some(isProblemQuery));
+    assert.equal(calls.some((call) => call.countMode === "exact"), false);
+  } finally {
+    resolveOverview(weekOverview());
+    await pending;
+  }
+  assert.ok(calls.some((call) => call.countMode === "exact"));
 });
 
 test("플랫폼 기록이 없으면 플랫폼 계정 조회를 생략한다", async (t) => {
@@ -214,25 +256,27 @@ test("플랫폼 기록이 없으면 플랫폼 계정 조회를 생략한다", as
   );
 });
 
-test("비활성 멤버는 그룹 본문 조회 전에 차단한다", async (t) => {
-  const { calls, render } = await renderGroup(t, { status: "PENDING" });
-  await assert.rejects(render, /redirect:\/dashboard/);
-  assert.deepEqual(
-    calls.map((c) => c.table),
-    ["groups", "group_members"],
-  );
-});
+for (const status of ["PENDING", "REVOKED", null]) {
+  test(`활성 멤버십이 없으면 그룹 본문 조회 전에 차단한다 (${status})`, async (t) => {
+    const { calls, rpcCalls, render } = await renderGroup(t, { status });
+    await assert.rejects(render, /redirect:\/dashboard/);
+    assert.deepEqual(calls.map((c) => c.table), ["groups"]);
+    assert.deepEqual(rpcCalls, []);
+  });
+}
 
-test("일반 멤버는 초대코드를 조회하지 않는다", async (t) => {
-  const { calls, render } = await renderGroup(t, { role: "MEMBER" });
+test("일반 멤버는 초대코드와 웹훅을 조회하지 않는다", async (t) => {
+  const { calls, rpcCalls, render } = await renderGroup(t, { role: "MEMBER" });
   await render();
   assert.equal(
     calls.some((c) => c.table === "group_invite_codes"),
     false,
   );
+  assert.equal(rpcCalls.some((call) => call.name === "has_group_webhook"), false);
+  assert.equal(calls.length + rpcCalls.length, 6);
 });
 
-test("화면에 표시할 풀이의 플랫폼 계정만 조회한다", async (t) => {
+test("현재 페이지의 플랫폼 계정, 검수, 응원을 함께 조회하고 표시한다", async (t) => {
   const { calls, render } = await renderGroup(t, {
     proofs: [
       {
@@ -241,13 +285,25 @@ test("화면에 표시할 풀이의 플랫폼 계정만 조회한다", async (t)
         platform_account_id: "account",
         problem_key: "problem",
         accepted_at: "2026-09-05T00:00:00Z",
-        verification_status: "PENDING",
+        verification_status: "MANUAL_REVIEWED",
+        account: { platform: "LEETCODE", handle: "member" },
+        review: { decision: "APPROVED", note: "좋아요" },
+        cheers: [{ user_id: "user" }],
       },
     ],
   });
-  await render();
-  const accountQuery = calls.find((c) => c.table === "platform_accounts");
-  assert.deepEqual(accountQuery.filters, [["in", "id", ["account"]]]);
+  const tree = await render();
+  const proofQuery = calls.find((c) => c.countMode === "exact");
+  assert.match(proofQuery.columns, /account:platform_accounts!/);
+  assert.match(proofQuery.columns, /review:proof_reviews!/);
+  assert.match(proofQuery.columns, /cheers:proof_cheers!/);
+  assert.equal(calls.some((c) => ["platform_accounts", "proof_reviews", "proof_cheers"].includes(c.table)), false);
+  const record = findNode(tree, (node) => Array.isArray(node.props?.records)).props.records[0];
+  assert.equal(record.source, "LeetCode member");
+  assert.equal(record.reviewLabel, "승인");
+  assert.equal(record.reviewNote, "좋아요");
+  assert.deepEqual(record.cheerNames, ["멤버"]);
+  assert.equal(record.cheered, true);
 });
 
 test("현황판 조건을 풀이 기록 서버 조회에 적용한다", async (t) => {
@@ -259,7 +315,7 @@ test("현황판 조건을 풀이 기록 서버 조회에 적용한다", async (t
     },
   });
   await render();
-  const proofQuery = calls.find((call) => call.table === "proofs");
+  const proofQuery = calls.find((call) => call.countMode === "exact");
   assert.deepEqual(proofQuery.filters, [
     ["eq", "group_id", "group"],
     ["eq", "user_id", "user"],
@@ -274,7 +330,7 @@ test("이름 검색은 일치하는 활성 사용자만 조회한다", async (t)
     searchParams: { proofQuery: "멤" },
   });
   await render();
-  const proofQuery = calls.find((call) => call.table === "proofs");
+  const proofQuery = calls.find((call) => call.countMode === "exact");
   assert.deepEqual(proofQuery.filters, [
     ["eq", "group_id", "group"],
     ["in", "user_id", ["user"]],
@@ -378,7 +434,7 @@ test("주간 기간 필터는 선택한 주의 마지막 날까지만 조회한�
     overview: weekOverview(),
   });
   await render();
-  const proofQuery = calls.find((call) => call.table === "proofs");
+  const proofQuery = calls.find((call) => call.countMode === "exact");
   assert.deepEqual(proofQuery.filters, [
     ["eq", "group_id", "group"],
     ["gte", "created_at", "2026-08-30T18:00:00.000Z"],
@@ -431,6 +487,7 @@ test("풀이 기록은 10개씩 조회하고 페이지 링크에 필터를 유�
   assert.deepEqual(proofQuery.order, [
     ["accepted_at", { ascending: false }],
     ["id", { ascending: false }],
+    ["created_at", { referencedTable: "cheers" }],
   ]);
 
   const recordList = findNode(tree, (node) => Array.isArray(node.props?.records));

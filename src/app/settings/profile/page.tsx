@@ -1,8 +1,10 @@
 import { updateProfileAction } from "@/app/actions/profile";
+import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { MemberAvatar } from "@/components/member-avatar";
 import { ProfileActivity } from "@/components/profile-activity";
+import { ProfileReview } from "@/components/profile-review";
 import { FormDialog } from "@/components/form-dialog";
 import { StatusMessage } from "@/components/status-message";
 import { requireUser } from "@/lib/auth";
@@ -84,6 +86,9 @@ export default async function ProfileSettingsPage({
         />
       </div>
 
+      <Suspense fallback={null}>
+        <ProfileReview supabase={supabase} userId={user.id} />
+      </Suspense>
       <ProfileActivity supabase={supabase} userId={user.id} query={query} />
     </AppShell>
   );

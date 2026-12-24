@@ -13,11 +13,13 @@ export async function AppShell({
   user,
   profile,
   nextPath,
+  showReviewIntro = false,
   children,
 }: {
   user: SessionUser | null;
   profile?: { display_name: string; avatar_url: string | null } | null;
   nextPath?: string;
+  showReviewIntro?: boolean;
   children: ReactNode;
 }) {
   let viewerProfile = profile;
@@ -44,6 +46,7 @@ export async function AppShell({
             <ProfileMenu
               name={viewerProfile?.display_name || user.githubUserName || "나"}
               avatarUrl={viewerProfile?.avatar_url}
+              reviewIntroUserId={showReviewIntro ? user.id : undefined}
             />
           ) : (
             <GithubSignInButton configured={isSupabaseConfigured()} nextPath={nextPath} />

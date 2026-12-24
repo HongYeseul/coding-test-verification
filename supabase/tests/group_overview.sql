@@ -15,14 +15,14 @@ insert into public.platform_accounts(id,user_id,platform,handle) values
  ('00000000-0000-4000-8000-000000000072','00000000-0000-4000-8000-000000000093','CODEFORCES','overview-pending');
 insert into public.proofs(group_id,user_id,platform_account_id,problem_key,problem_url,accepted_at,created_at,verification_status)
 select '00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000092','00000000-0000-4000-8000-000000000071',
- 'old-'||n,'https://example.invalid',now(),(date_trunc('week',now() at time zone 'Asia/Seoul')-interval '14 days') at time zone 'Asia/Seoul','MANUAL_REVIEWED'
+ 'old-'||n,'https://example.invalid',now(),timezone('Asia/Seoul', date_trunc('week', private.study_date(now()))::date - 14 + time '03:00'),'MANUAL_REVIEWED'
 from generate_series(1,1105) n;
 insert into public.proofs(group_id,user_id,platform_account_id,problem_key,problem_url,accepted_at,created_at,verification_status)
 select '00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000092','00000000-0000-4000-8000-000000000071',
  item.key,'https://example.invalid',now(),item.created_at,item.status
 from (values
- ('boundary-before',(date_trunc('week',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul')-interval '1 second','API_VERIFIED'),
- ('boundary-after',date_trunc('week',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul','API_VERIFIED'),
+ ('boundary-before',timezone('Asia/Seoul', date_trunc('week', private.study_date(now()))::date + time '03:00') - interval '1 second','API_VERIFIED'),
+ ('boundary-after',timezone('Asia/Seoul', date_trunc('week', private.study_date(now()))::date + time '03:00'),'API_VERIFIED'),
  ('today-approved',now(),'MANUAL_REVIEWED'),
  ('today-pending',now(),'PENDING'),
  ('today-rejected',now(),'REJECTED')
@@ -36,8 +36,8 @@ insert into public.proofs(group_id,user_id,platform_account_id,problem_key,probl
  ('00000000-0000-4000-8000-000000000081','00000000-0000-4000-8000-000000000093','00000000-0000-4000-8000-000000000072','pending-member','https://example.invalid',now(),now(),'MANUAL_REVIEWED');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000091',true);
 set local role authenticated;
-do $$ declare overview jsonb; member jsonb; owner jsonb; day jsonb; today date := (now() at time zone 'Asia/Seoul')::date;
- week_start date := date_trunc('week',now() at time zone 'Asia/Seoul')::date;
+do $$ declare overview jsonb; member jsonb; owner jsonb; day jsonb; today date := private.study_date(now());
+ week_start date := date_trunc('week', today)::date;
 begin
  overview := public.get_group_overview('00000000-0000-4000-8000-000000000081');
  assert jsonb_array_length(overview->'members')=2,'활성 멤버만 집계';
@@ -60,8 +60,8 @@ begin
  assert (day->>'pending')::int=2 and (day->>'rejected')::int=1,'일별 상태 구분';
 end $$;
 do $$ declare overview jsonb; member jsonb;
- week_start date := date_trunc('week',now() at time zone 'Asia/Seoul')::date;
- group_week date := date_trunc('week',(now()-interval '60 days') at time zone 'Asia/Seoul')::date;
+ week_start date := date_trunc('week', private.study_date(now()))::date;
+ group_week date := date_trunc('week', private.study_date(now()-interval '60 days'))::date;
 begin
  -- 지난주는 주 경계 직전 기록만 집계하고 이번 주 기록은 제외합니다.
  overview := public.get_group_overview('00000000-0000-4000-8000-000000000081', week_start-7);
@@ -99,6 +99,8 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000093',true);
 do $$ begin
+ assert not exists (select from public.proofs
+   where group_id='00000000-0000-4000-8000-000000000081'), '가입 대기 멤버의 기록 조회 차단';
  begin
   perform public.get_group_overview('00000000-0000-4000-8000-000000000081');
   raise exception '가입 대기 접근 허용';
@@ -109,6 +111,8 @@ update public.group_members set status='REVOKED' where group_id='00000000-0000-4
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000092',true);
 set local role authenticated;
 do $$ begin
+ assert not exists (select from public.proofs
+   where group_id='00000000-0000-4000-8000-000000000081'), '탈퇴 멤버의 기록 조회 차단';
  begin
   perform public.get_group_overview('00000000-0000-4000-8000-000000000081');
   raise exception '탈퇴 멤버 접근 허용';

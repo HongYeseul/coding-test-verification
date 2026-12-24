@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { signOutAction } from "@/app/actions/auth";
 import { MemberAvatar } from "@/components/member-avatar";
+import { ProfileReviewIntro } from "@/components/profile-review-intro";
 
 const itemClassName =
   "block w-full rounded-control px-3 py-2 text-left text-[14px] text-ink hover:bg-soft focus-visible:bg-soft";
@@ -12,9 +13,11 @@ const itemClassName =
 export function ProfileMenu({
   name,
   avatarUrl,
+  reviewIntroUserId,
 }: {
   name: string;
   avatarUrl?: string | null;
+  reviewIntroUserId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -99,6 +102,9 @@ export function ProfileMenu({
           </button>
         </form>
       </div>
+      {reviewIntroUserId && (
+        <ProfileReviewIntro key={reviewIntroUserId} userId={reviewIntroUserId} menuOpen={open} onClose={() => triggerRef.current?.focus()} />
+      )}
     </div>
   );
 }

@@ -38,6 +38,16 @@ export type Release = {
 /** 최신이 위로 옵니다. 새 배포를 낼 때 맨 앞에 더합니다. */
 export const RELEASES: Release[] = [
   {
+    surface: "WEB",
+    date: "2026-12-24",
+    summary: "내 프로필에서 다시 풀어 볼 문제를 추천합니다.",
+    highlights: [
+      "마지막 도장 날짜를 기준으로 하루 최대 두 문제 추천",
+      "추천 문제가 생겼을 때 프로필 메뉴에서 안내",
+      "그룹 현황판 조회 최적화",
+    ],
+  },
+  {
     surface: "EXTENSION",
     date: "2026-12-21",
     summary: "자동 커밋 메시지에서 도장 저장소 주소를 제거했습니다.",

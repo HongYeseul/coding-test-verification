@@ -40,6 +40,7 @@ type MembershipRow = {
   role: "OWNER" | "REVIEWER" | "MEMBER";
   status: "PENDING" | "ACTIVE" | "REVOKED";
   joined_at: string | null;
+  profile: ProfileRow | null;
 };
 
 type ProfileRow = {
@@ -51,11 +52,8 @@ type ProfileRow = {
 };
 
 type PlatformAccountRow = {
-  id: string;
-  user_id: string;
   platform: string;
   handle: string;
-  verification_status: string;
 };
 
 type ProofRow = {
@@ -70,16 +68,17 @@ type ProofRow = {
   verification_status: string;
   solution_code: string | null;
   tags: string[] | null;
+  account: PlatformAccountRow | null;
+  review: ReviewRow | null;
+  cheers: CheerRow[];
 };
 
 type ReviewRow = {
-  proof_id: string;
   decision: string;
   note: string | null;
 };
 
 type CheerRow = {
-  proof_id: string;
   user_id: string;
 };
 
@@ -240,72 +239,149 @@ export default async function GroupPage({
   const { data: group } = await supabase
     .from("groups")
     .select(
-      "id, name, slug, owner_id, auto_approve, auto_approve_joins, is_public, requires_photo, is_coding_study, record_kind, discord_invite_url",
+      "id, name, slug, owner_id, auto_approve, auto_approve_joins, is_public, requires_photo, is_coding_study, record_kind, discord_invite_url, viewer_membership:group_members!group_members_group_id_fkey(role, status, goal_minutes)",
     )
     .eq("slug", slug)
+    .eq("viewer_membership.user_id", user.id)
     .maybeSingle();
 
   if (!group) {
     notFound();
   }
 
-  const { data: currentMembership } = await supabase
-    .from("group_members")
-    .select("role, status, goal_minutes")
-    .eq("group_id", group.id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // 내 멤버십을 그룹과 함께 가져오되, 서버에서도 활성 여부를 확인한 뒤에 본문을 조회합니다.
+  const currentMembership = (group.viewer_membership as {
+    role: MembershipRow["role"];
+    status: MembershipRow["status"];
+    goal_minutes: number | null;
+  }[] | null)?.[0];
 
   if (currentMembership?.status !== "ACTIVE") {
     redirect("/dashboard");
   }
 
+  const groupId = group.id;
   const isOwner = currentMembership.role === "OWNER";
   // 기록 종류는 그룹 설정이라 현황판과 도장 찍기가 같은 값을 봅니다.
   const recordKind = isRecordKind(group.record_kind) ? group.record_kind : "NONE";
+
+  function fetchProofPage(
+    memberFilter: string,
+    matchingMemberIds: string[],
+    overview: GroupOverviewData | null,
+  ) {
+    // 공개 범위는 각 테이블의 RLS를 그대로 따르고, 현재 페이지의 부가 정보만 묶어 내려받습니다.
+    let proofRequest = supabase
+      .from("proofs")
+      .select(
+        "id, user_id, platform_account_id, problem_key, problem_url, problem_title, accepted_at, verification_status, evidence_path, solution_code, tags, account:platform_accounts!proofs_platform_account_id_fkey(platform, handle), review:proof_reviews!proof_reviews_proof_id_fkey(decision, note), cheers:proof_cheers!proof_cheers_proof_id_fkey(user_id)",
+        { count: "exact" },
+      )
+      .eq("group_id", groupId);
+    if (memberFilter) proofRequest = proofRequest.eq("user_id", memberFilter);
+    else if (proofNameQuery) proofRequest = proofRequest.in("user_id", matchingMemberIds);
+    if (proofStatus === "participating")
+      proofRequest = proofRequest.in("verification_status", [
+        "PENDING", "AUTO_APPROVED", "MANUAL_REVIEWED", "API_VERIFIED",
+      ]);
+    else if (proofStatus === "pending")
+      proofRequest = proofRequest.eq("verification_status", "PENDING");
+    else if (proofStatus === "approved")
+      proofRequest = proofRequest.in("verification_status", ["AUTO_APPROVED", "MANUAL_REVIEWED", "API_VERIFIED"]);
+    else if (proofStatus === "rejected")
+      proofRequest = proofRequest.eq("verification_status", "REJECTED");
+
+    const today = overview?.today ?? studyToday();
+    const dateStart =
+      proofDate ||
+      (proofPeriod === "today"
+        ? today
+        : proofPeriod === "week"
+          ? (overview?.weekStart ?? weekStart(today))
+          : "");
+    const dateEnd =
+      proofDate ||
+      (proofPeriod === "today"
+        ? today
+        : proofPeriod === "week"
+          ? (overview?.weekEnd ?? "")
+          : "");
+    if (dateStart) proofRequest = proofRequest.gte("created_at", studyDayStart(dateStart));
+    if (dateEnd) proofRequest = proofRequest.lt("created_at", nextStudyDayStart(dateEnd));
+
+    return proofRequest
+      .order("accepted_at", { ascending: false })
+      .order("id", { ascending: false })
+      .order("created_at", { referencedTable: "cheers" })
+      .range(proofOffset, proofOffset + PROOF_PAGE_SIZE - 1);
+  }
+
+  // 이름·멤버·상대 날짜 필터가 없으면 기록 목록도 현황판과 동시에 요청할 수 있습니다.
+  const canFetchProofsEarly =
+    !requestedMember && !proofNameQuery &&
+    (Boolean(proofDate) || proofPeriod === "all");
   const [
     { data: membershipData },
     overviewResult,
     { data: invitation },
     { data: hasWebhook },
+    earlyProofResult,
+    { data: problemData },
+    { data: groupTitleData },
+    { data: activityData },
   ] = await Promise.all([
-      supabase
-        .from("group_members")
-        .select("user_id, role, status, joined_at")
-        .eq("group_id", group.id)
-        .neq("status", "REVOKED")
-        .order("created_at"),
-      supabase.rpc("get_group_overview", {
-        target_group_id: group.id,
-        target_week_start: requestedWeek || null,
-      }),
-      isOwner
-        ? supabase
-            .from("group_invite_codes")
-            .select("code, expires_at")
-            .eq("group_id", group.id)
-            .gt("expires_at", "now")
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      // 웹훅 주소 자체는 아무도 읽지 못합니다. 켜져 있는지만 물어봅니다.
-      isOwner
-        ? supabase.rpc("has_group_webhook", { target_group_id: group.id })
-        : Promise.resolve({ data: false }),
-    ]);
+    supabase
+      .from("group_members")
+      .select("user_id, role, status, joined_at, profile:profiles!group_members_user_id_fkey(id, display_name, bio, github_login, avatar_url)")
+      .eq("group_id", group.id)
+      .neq("status", "REVOKED")
+      .order("created_at"),
+    supabase.rpc("get_group_overview", {
+      target_group_id: group.id,
+      target_week_start: requestedWeek || null,
+    }),
+    isOwner
+      ? supabase
+          .from("group_invite_codes")
+          .select("code, expires_at")
+          .eq("group_id", group.id)
+          .gt("expires_at", "now")
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    // 웹훅 주소 자체는 아무도 읽지 못합니다. 켜져 있는지만 물어봅니다.
+    isOwner
+      ? supabase.rpc("has_group_webhook", { target_group_id: group.id })
+      : Promise.resolve({ data: false }),
+    canFetchProofsEarly ? fetchProofPage("", [], null) : null,
+    // 문제 목록은 기록 필터와 무관하며 코딩 테스트 스터디에서만 표시합니다.
+    group.is_coding_study
+      ? supabase.from("proofs")
+          .select("problem_url, problem_title, user_id, created_at")
+          .eq("group_id", group.id)
+          .not("problem_url", "is", null)
+          .in("verification_status", ["PENDING", "AUTO_APPROVED", "MANUAL_REVIEWED", "API_VERIFIED"])
+          .order("created_at", { ascending: false })
+          .limit(200)
+      : Promise.resolve({ data: [] }),
+    group.is_coding_study
+      ? supabase.from("group_problem_titles")
+          .select("url, title")
+          .eq("group_id", group.id)
+      : Promise.resolve({ data: [] }),
+    // 코딩 테스트 스터디는 오른쪽 칸에 푼 문제 목록을 표시합니다.
+    group.is_coding_study
+      ? Promise.resolve({ data: null })
+      : supabase.rpc("get_group_activity", { target_group_id: group.id, target_limit: 20 }),
+  ]);
 
   const overviewData = overviewResult.error
     ? null
     : (overviewResult.data as GroupOverviewData | null);
 
-  const memberships = (membershipData ?? []) as MembershipRow[];
-  const memberIds = memberships.map((membership) => membership.user_id);
-  const { data: profileData } = memberIds.length
-    ? await supabase
-        .from("profiles")
-        .select("id, display_name, bio, github_login, avatar_url")
-        .in("id", memberIds)
-    : { data: [] };
-  const profiles = (profileData ?? []) as ProfileRow[];
+  const memberships = (membershipData ?? []) as unknown as MembershipRow[];
+  const profiles = memberships.flatMap((membership) =>
+    membership.profile ? [membership.profile] : [],
+  );
   const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
   const overview = overviewData && {
     ...overviewData,
@@ -357,82 +433,19 @@ export default async function GroupPage({
     return recordsHref(params);
   }
 
-  let proofCount = 0;
-  let proofData: unknown[] = [];
-  if (
+  const canReadProofs =
     (!requestedMember || memberFilter) &&
     (!proofNameQuery || matchingMemberIds.length > 0) &&
-    memberMatchesName
-  ) {
-    let proofRequest = supabase
-      .from("proofs")
-      .select(
-        "id, user_id, platform_account_id, problem_key, problem_url, problem_title, accepted_at, verification_status, evidence_path, solution_code, tags",
-        { count: "exact" },
-      )
-      .eq("group_id", group.id);
-    if (memberFilter) proofRequest = proofRequest.eq("user_id", memberFilter);
-    else if (proofNameQuery)
-      proofRequest = proofRequest.in("user_id", matchingMemberIds);
-    if (proofStatus === "participating")
-      proofRequest = proofRequest.in("verification_status", [
-        "PENDING",
-        "AUTO_APPROVED",
-        "MANUAL_REVIEWED",
-        "API_VERIFIED",
-      ]);
-    else if (proofStatus === "pending")
-      proofRequest = proofRequest.eq("verification_status", "PENDING");
-    else if (proofStatus === "approved")
-      proofRequest = proofRequest.in("verification_status", [
-        "AUTO_APPROVED",
-        "MANUAL_REVIEWED",
-        "API_VERIFIED",
-      ]);
-    else if (proofStatus === "rejected")
-      proofRequest = proofRequest.eq("verification_status", "REJECTED");
+    memberMatchesName;
 
-    const today = overview?.today ?? studyToday();
-    const dateStart =
-      proofDate ||
-      (proofPeriod === "today"
-        ? today
-        : proofPeriod === "week"
-          ? (overview?.weekStart ?? weekStart(today))
-          : "");
-    if (dateStart)
-      proofRequest = proofRequest.gte("created_at", studyDayStart(dateStart));
-    const dateEnd =
-      proofDate ||
-      (proofPeriod === "today"
-        ? today
-        : proofPeriod === "week"
-          ? (overview?.weekEnd ?? "")
-          : "");
-    if (dateEnd)
-      proofRequest = proofRequest.lt("created_at", nextStudyDayStart(dateEnd));
-
-    const response = await proofRequest
-      .order("accepted_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(proofOffset, proofOffset + PROOF_PAGE_SIZE - 1);
-    proofData = response.data ?? [];
-    proofCount = response.count ?? proofData.length;
-    if (
-      proofPage > 1 &&
-      (response.status === 416 || (!response.error && proofOffset >= proofCount))
-    ) {
-      redirect(proofPageHref(1));
-    }
-  }
-  const proofPageCount = Math.ceil(proofCount / PROOF_PAGE_SIZE);
-
-  // 착석 스터디는 오늘 내 기록이 없는지·앉아만 있는지·끝났는지에 따라 도장이 갈립니다.
+  // 착석 기록과 필터를 적용한 풀이 목록은 서로 기다릴 필요가 없습니다.
   const studyTodayDate = overview?.today ?? studyToday();
-  const { data: seatRow } =
+  const [proofResult, { data: seatRow }] = await Promise.all([
+    canReadProofs
+      ? earlyProofResult ?? fetchProofPage(memberFilter, matchingMemberIds, overview)
+      : null,
     recordKind === "DURATION"
-      ? await supabase
-          .from("proofs")
+      ? supabase.from("proofs")
           .select("start_minutes, record_minutes")
           .eq("group_id", group.id)
           .eq("user_id", user.id)
@@ -440,101 +453,28 @@ export default async function GroupPage({
           .gte("created_at", studyDayStart(studyTodayDate))
           .lt("created_at", nextStudyDayStart(studyTodayDate))
           .maybeSingle()
-      : { data: null };
+      : Promise.resolve({ data: null }),
+  ]);
+  const proofs = (proofResult?.data ?? []) as unknown as ProofRow[];
+  const proofCount = proofResult?.count ?? proofs.length;
+  if (
+    proofResult && proofPage > 1 &&
+    (proofResult.status === 416 || (!proofResult.error && proofOffset >= proofCount))
+  ) {
+    redirect(proofPageHref(1));
+  }
+  const proofPageCount = Math.ceil(proofCount / PROOF_PAGE_SIZE);
   const seatToday = seatRow as {
     start_minutes: number | null;
     record_minutes: number | null;
   } | null;
 
-  // 코딩 테스트 스터디는 오른쪽 칸이 푼 문제 목록으로 이미 차 있어 활동을 두지 않습니다.
-  // 화면에 없는 목록이라 조회도 하지 않습니다.
-  const { data: activityData } = group.is_coding_study
-    ? { data: null }
-    : await supabase.rpc("get_group_activity", {
-        target_group_id: group.id,
-        target_limit: 20,
-      });
   // 활동은 곁들이는 값이라, 모양이 어긋나도 그룹 화면 전체가 멈추면 안 됩니다.
   const activity = (
     Array.isArray(activityData) ? (activityData as GroupActivityEvent[]) : []
   ).filter((event) => isActivityKind(event?.kind));
-
-  const proofs = proofData as ProofRow[];
-  const proofIds = proofs.map((proof) => proof.id);
-  const accountIds = [
-    ...new Set(
-      proofs.flatMap((proof) =>
-        proof.platform_account_id ? [proof.platform_account_id] : [],
-      ),
-    ),
-  ];
-  const [
-    { data: reviewData },
-    { data: accountData },
-    { data: problemData },
-    { data: groupTitleData },
-    { data: cheerData },
-  ] = await Promise.all([
-      proofIds.length
-        ? supabase
-            .from("proof_reviews")
-            .select("proof_id, decision, note")
-            .in("proof_id", proofIds)
-        : Promise.resolve({ data: [] }),
-      accountIds.length
-        ? supabase
-            .from("platform_accounts")
-            .select("id, user_id, platform, handle, verification_status")
-            .in("id", accountIds)
-        : Promise.resolve({ data: [] }),
-      // 문제 목록은 기록 목록의 필터와 무관하게 그룹 전체에서 최근 링크를 모읍니다.
-      // 코딩 테스트 스터디가 아니면 화면에 없는 목록이라 조회하지 않습니다.
-      group.is_coding_study
-        ? supabase
-            .from("proofs")
-            .select("problem_url, problem_title, user_id, created_at")
-            .eq("group_id", group.id)
-            .not("problem_url", "is", null)
-            .in("verification_status", [
-              "PENDING",
-              "AUTO_APPROVED",
-              "MANUAL_REVIEWED",
-              "API_VERIFIED",
-            ])
-            .order("created_at", { ascending: false })
-            .limit(200)
-        : Promise.resolve({ data: [] }),
-      // 소유자·검수자가 정한 제목입니다. 기록에 적힌 제목보다 앞섭니다.
-      group.is_coding_study
-        ? supabase
-            .from("group_problem_titles")
-            .select("url, title")
-            .eq("group_id", group.id)
-        : Promise.resolve({ data: [] }),
-      // 응원은 남긴 순서대로 이름을 보여줍니다.
-      proofIds.length
-        ? supabase
-            .from("proof_cheers")
-            .select("proof_id, user_id")
-            .in("proof_id", proofIds)
-            .order("created_at")
-        : Promise.resolve({ data: [] }),
-    ]);
-  const accounts = (accountData ?? []) as PlatformAccountRow[];
   const problemRows = (problemData ?? []) as ProblemProofRow[];
   const groupTitles = (groupTitleData ?? []) as GroupProblemTitleRow[];
-  const reviews = (reviewData ?? []) as ReviewRow[];
-  const cheers = (cheerData ?? []) as CheerRow[];
-  const cheersByProofId = new Map<string, CheerRow[]>();
-  for (const cheer of cheers) {
-    const list = cheersByProofId.get(cheer.proof_id) ?? [];
-    list.push(cheer);
-    cheersByProofId.set(cheer.proof_id, list);
-  }
-  const accountById = new Map(accounts.map((account) => [account.id, account]));
-  const reviewByProofId = new Map(
-    reviews.map((review) => [review.proof_id, review]),
-  );
 
   const canReview = ["OWNER", "REVIEWER"].includes(currentMembership.role);
   const recordsTitle = group.is_coding_study ? "풀이 기록" : "인증 기록";
@@ -597,12 +537,12 @@ export default async function GroupPage({
 
   const records: ProofRecord[] = proofs.map((proof) => {
     const profile = profileById.get(proof.user_id);
-    const account = accountById.get(proof.platform_account_id ?? "");
-    const review = reviewByProofId.get(proof.id);
+    const account = proof.account;
+    const review = proof.review;
     const active = proof.verification_status !== "CANCELING";
     const link = active ? problemLink(proof.problem_url) : null;
     const { date, time } = proofDateTime(proof.accepted_at);
-    const proofCheers = cheersByProofId.get(proof.id) ?? [];
+    const proofCheers = proof.cheers ?? [];
     const cheeredByMe = proofCheers.some((cheer) => cheer.user_id === user.id);
     return {
       id: proof.id,

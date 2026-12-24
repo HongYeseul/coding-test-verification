@@ -66,7 +66,7 @@ export default async function DashboardPage({
   ).length;
 
   return (
-    <AppShell user={user} profile={profile}>
+    <AppShell user={user} profile={profile} showReviewIntro>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1>내 그룹</h1>

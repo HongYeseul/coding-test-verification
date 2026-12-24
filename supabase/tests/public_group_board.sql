@@ -5,9 +5,9 @@ insert into auth.users(id,email) values
  ('00000000-0000-4000-8000-0000000000ca','public-member@example.invalid');
 update public.profiles set display_name='공개멤버', github_login='public-member'
  where id='00000000-0000-4000-8000-0000000000ca';
-insert into public.groups(id,name,slug,owner_id,is_public) values
- ('00000000-0000-4000-8000-0000000000d9','공개 스터디','public-board-test','00000000-0000-4000-8000-0000000000c9',true),
- ('00000000-0000-4000-8000-0000000000da','비공개 스터디','private-board-test','00000000-0000-4000-8000-0000000000c9',false);
+insert into public.groups(id,name,slug,owner_id,is_public,requires_photo) values
+ ('00000000-0000-4000-8000-0000000000d9','공개 스터디','public-board-test','00000000-0000-4000-8000-0000000000c9',true,false),
+ ('00000000-0000-4000-8000-0000000000da','비공개 스터디','private-board-test','00000000-0000-4000-8000-0000000000c9',false,false);
 insert into public.group_members(group_id,user_id,role,status,joined_at) values
  ('00000000-0000-4000-8000-0000000000d9','00000000-0000-4000-8000-0000000000ca','MEMBER','ACTIVE',now()),
  ('00000000-0000-4000-8000-0000000000da','00000000-0000-4000-8000-0000000000ca','MEMBER','ACTIVE',now());
@@ -26,12 +26,23 @@ insert into public.proofs(group_id,user_id,problem_key,accepted_at,evidence_path
   '00000000-0000-4000-8000-0000000000d9/00000000-0000-4000-8000-0000000000ca/00000000-0000-4000-8000-0000000000c3.png',
   'REJECTED',null);
 
+insert into public.proofs(group_id,user_id,problem_key,accepted_at,created_at,verification_status)
+select '00000000-0000-4000-8000-0000000000d9','00000000-0000-4000-8000-0000000000c9',
+  proof.key, now(), timezone('Asia/Seoul', date_trunc('week', private.study_date(now()))::date + time '03:00')
+    + proof.offset_from_week_start, 'API_VERIFIED'
+from (values ('이번 주 시작', interval '0'), ('지난 주 마지막', interval '-1 second'))
+  proof(key, offset_from_week_start);
+insert into public.proofs(group_id,user_id,problem_key,accepted_at,verification_status)
+values ('00000000-0000-4000-8000-0000000000da','00000000-0000-4000-8000-0000000000c9',
+  '비공개 인정',now(),'AUTO_APPROVED');
+
 set local role anon;
 do $$
 declare
  board jsonb;
  leader jsonb;
  directory jsonb;
+ entry jsonb;
 begin
  -- 비공개 그룹은 리더보드를 열어주지 않습니다.
  assert public.get_public_group_board('private-board-test') is null, '비공개 그룹 리더보드 차단';
@@ -55,13 +66,19 @@ begin
  assert not (board ? 'problems'), '문제 링크 비공개';
 
  -- 목록에는 비공개 그룹도 이름과 인원수까지 나옵니다.
- directory := public.list_group_directory();
- assert exists (
-  select 1 from jsonb_array_elements(directory) entry
-  where entry->>'slug' = 'private-board-test'
-    and (entry->>'isPublic')::boolean = false
-    and (entry->>'memberCount')::int = 2
- ), '비공개 그룹 목록 노출';
+ directory := public.get_group_directory();
+ select value into entry from jsonb_array_elements(directory->'groups')
+ where value->>'slug' = 'private-board-test';
+ assert (entry->>'isPublic')::boolean = false and (entry->>'memberCount')::int = 2,
+   '비공개 그룹 이름과 인원수 표시';
+ assert entry->'weekApproved' = 'null'::jsonb and entry->'days' = 'null'::jsonb,
+   '비공개 그룹 주간 집계 숨김';
+ select value into entry from jsonb_array_elements(directory->'groups')
+ where value->>'slug' = 'public-board-test';
+ assert (entry->>'weekApproved')::int = 3, '공개 그룹 주간 집계는 월요일 새벽 3시부터 인정만 포함';
+ assert jsonb_array_length(entry->'days') = 7, '기록이 없는 요일도 표시';
+ assert (select sum((value->>'approved')::int) from jsonb_array_elements(entry->'days')) = 3,
+   '일별 인정 합계가 주간 합계와 일치';
 
  -- 표는 계속 잠겨 있어야 합니다. 함수가 유일한 공개 통로입니다.
  begin
